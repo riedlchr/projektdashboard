@@ -33,31 +33,31 @@
 
 <div id="app" class="hidden">
   <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur-sm">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
-      <div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Caritas St. Pölten</div>
-        <h1 class="text-lg font-semibold text-slate-900">🗂️ Terminkoordination Direktorium</h1>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5">
+      <div class="flex items-center gap-2 mr-2 whitespace-nowrap">
+        <span class="text-lg">🗂️</span>
+        <h1 class="text-sm font-semibold text-slate-900">Terminkoordination <span class="hidden md:inline font-normal text-slate-400">· Caritas St. Pölten</span></h1>
       </div>
-      <div class="flex items-center gap-3">
-        <div id="current-user-badge" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"></div>
+      <nav class="flex flex-wrap items-center gap-1">
+        <button id="tab-main-ehrengaeste" onclick="switchMainTab('ehrengaeste')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">🎖️ Ehrengäste</button>
+        <button id="tab-main-incoming" onclick="switchMainTab('incoming')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📥 Eingehend</button>
+        <button id="tab-main-outgoing" onclick="switchMainTab('outgoing')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📤 Ausgehend</button>
+        <button id="tab-main-archiv" onclick="switchMainTab('archiv')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📦 Archiv</button>
+      </nav>
+      <div class="flex items-center gap-2.5 ml-auto">
+        <div id="current-user-badge" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1"></div>
         <div class="flex items-center gap-1.5 text-xs text-slate-500">
           <span id="sync-dot" class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>
-          <span id="sync-label">Verbinde…</span>
+          <span id="sync-label" class="hidden sm:inline">Verbinde…</span>
         </div>
-        <button onclick="saveNow()" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">💾 Speichern</button>
-        <button onclick="lockApp()" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-700">Sperren</button>
+        <button onclick="saveNow()" class="rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Speichern">💾</button>
+        <button onclick="lockApp()" class="rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-700">Sperren</button>
       </div>
     </div>
     <div class="h-[3px] bg-gradient-to-r from-rose-500 via-amber-400 to-indigo-500"></div>
   </header>
 
   <div class="mx-auto max-w-[1100px] p-6 sm:p-8">
-    <nav class="mb-6 flex flex-wrap items-center gap-1">
-      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-ehrengaeste" onclick="switchMainTab('ehrengaeste')">🎖️ Ehrengäste</button>
-      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-incoming" onclick="switchMainTab('incoming')">📥 Terminanfragen eingehend</button>
-      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-outgoing" onclick="switchMainTab('outgoing')">📤 Terminanfragen ausgehend</button>
-    </nav>
-
     <div id="section-ehrengaeste">
       <div class="mb-5 inline-flex gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
         <button class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors" id="tab-events" onclick="switchTab('events')">📅 Nach Events</button>
@@ -69,6 +69,7 @@
 
     <div id="section-incoming" class="hidden"></div>
     <div id="section-outgoing" class="hidden"></div>
+    <div id="section-archiv" class="hidden"></div>
   </div>
 </div>
 
@@ -182,7 +183,6 @@ let data = { events: [], customPersons: [], incoming: [], outgoing: [] };
 let activeMainTab = "ehrengaeste", activeTab = "events";
 let addingEvent = false, addingIncoming = false, addingOutgoing = false;
 let openEvents = {}, openIncoming = {}, openOutgoing = {};
-let archiveOpen = { events: false, incoming: false, outgoing: false };
 let currentUser = localStorage.getItem("tk_current_user") || "";
 
 // ── Auth (persönlicher Zugangscode je Person) ──────────────────
@@ -295,6 +295,13 @@ function isPast(d) {
   const dt = new Date(d); dt.setHours(0,0,0,0);
   return dt < today;
 }
+function dateAsc(field) {
+  return (a,b) => {
+    const x=a[field], y=b[field];
+    if (x && y) return new Date(x) - new Date(y);
+    if (x) return -1; if (y) return 1; return 0;
+  };
+}
 function badge(status, labels) {
   const lbl = (labels||{})[status] || status;
   return '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold '+(BADGE_COLORS[status]||"bg-slate-100 text-slate-600")+'">'+esc(lbl)+'</span>';
@@ -322,28 +329,35 @@ function userSelectHtml(id, onchange, selected, placeholder) {
 }
 function microLabel(text) { return '<div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">'+esc(text)+'</div>'; }
 function emptyState(text) { return '<div class="rounded-2xl border border-dashed border-slate-300 bg-white/50 p-10 text-center text-sm text-slate-400">'+esc(text)+'</div>'; }
-function archiveLabel(section, count) {
-  const open = archiveOpen[section];
-  return '<div class="mb-2 mt-6 flex cursor-pointer select-none items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600" onclick="toggleArchive(\''+section+'\')"><span>Archiv ('+count+')</span><span class="h-px flex-1 bg-slate-200"></span><span class="inline-block transition-transform '+(open?'rotate-180':'')+'">▼</span></div>';
+function yearHeader(year) {
+  return '<div class="col-span-full mt-4 text-xs font-bold uppercase tracking-wider text-slate-400 first:mt-0">'+(year || 'Ohne Termin')+'</div>';
+}
+function groupByYearHtml(list, dateField, cardFn) {
+  let html = ''; let lastYear;
+  list.forEach(item => {
+    const y = item[dateField] ? new Date(item[dateField]).getFullYear() : null;
+    if (y !== lastYear) { html += yearHeader(y); lastYear = y; }
+    html += cardFn(item);
+  });
+  return html;
 }
 function dateBlock(dt) {
   if (!dt.day) return '';
-  return '<div class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center min-w-[52px]"><div class="text-lg font-extrabold leading-none text-slate-900">'+dt.day+'</div><div class="text-[10px] uppercase text-slate-400">'+esc(dt.month)+'</div></div>';
-}
-function toggleArchive(section) { archiveOpen[section] = !archiveOpen[section]; render(); }
-function addLog(record, text) {
-  if (!record.log) record.log = [];
-  record.log.push({ ts: Date.now(), user: currentUser || "Unbekannt", text });
+  return '<div class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center min-w-[46px]"><div class="text-base font-extrabold leading-none text-slate-900">'+dt.day+'</div><div class="text-[9px] uppercase text-slate-400">'+esc(dt.month)+'</div></div>';
 }
 function incomingDateBlock(dt, time, status) {
   if (!dt.day) return '';
   const c = STATUS_TILE_COLORS[status] || { box: "border-slate-200 bg-slate-50", text: "text-slate-900" };
-  let html = '<div class="shrink-0 rounded-lg border '+c.box+' px-2.5 py-1.5 text-center min-w-[58px]">';
-  html += '<div class="text-lg font-extrabold leading-none '+c.text+'">'+dt.day+'</div>';
-  html += '<div class="text-[10px] uppercase '+c.text+'">'+esc(dt.month)+'</div>';
-  if (time) html += '<div class="mt-0.5 text-[10px] font-bold '+c.text+'">'+esc(time)+'</div>';
+  let html = '<div class="shrink-0 rounded-lg border '+c.box+' px-2 py-1 text-center min-w-[50px]">';
+  html += '<div class="text-base font-extrabold leading-none '+c.text+'">'+dt.day+'</div>';
+  html += '<div class="text-[9px] uppercase '+c.text+'">'+esc(dt.month)+'</div>';
+  if (time) html += '<div class="text-[9px] font-bold '+c.text+'">'+esc(time)+'</div>';
   html += '</div>';
   return html;
+}
+function addLog(record, text) {
+  if (!record.log) record.log = [];
+  record.log.push({ ts: Date.now(), user: currentUser || "Unbekannt", text });
 }
 
 function renderCurrentUserBadge() {
@@ -354,9 +368,9 @@ function renderCurrentUserBadge() {
 
 function switchMainTab(tab) {
   activeMainTab = tab;
-  ["ehrengaeste","incoming","outgoing"].forEach(t => {
+  ["ehrengaeste","incoming","outgoing","archiv"].forEach(t => {
     const btn = document.getElementById("tab-main-"+t);
-    btn.className = "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " + (t===tab ? "bg-rose-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900");
+    btn.className = "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors " + (t===tab ? "bg-rose-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900");
     document.getElementById("section-"+t).classList.toggle("hidden", t!==tab);
   });
 }
@@ -375,21 +389,15 @@ function render() {
   renderCurrentUserBadge();
   switchMainTab(activeMainTab);
   switchTab(activeTab);
-  renderEvents(); renderPersons(); renderIncoming(); renderOutgoing();
+  renderEvents(); renderPersons(); renderIncoming(); renderOutgoing(); renderArchiv();
 }
 
 // ══ EHRENGÄSTE ══════════════════════════════════════════════
 function renderEvents() {
   const el = document.getElementById("view-events");
-  const sorted = [...data.events].sort((a,b) => {
-    if (a.date && b.date) return new Date(a.date) - new Date(b.date);
-    if (a.date) return -1; if (b.date) return 1; return 0;
-  });
-  const current = sorted.filter(e => !isPast(e.date));
-  const past    = sorted.filter(e => isPast(e.date));
+  const current = [...data.events].filter(e => !isPast(e.date)).sort(dateAsc('date'));
 
-  let html = '';
-  html += renderEventList(current);
+  let html = renderEventList(current);
   if (addingEvent) {
     html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
     html += '<div class="flex flex-wrap gap-4">';
@@ -400,10 +408,6 @@ function renderEvents() {
     html += '</div>';
   } else {
     html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddEvent()">+ Neues Event anlegen</button>';
-  }
-  if (past.length > 0) {
-    html += archiveLabel("events", past.length);
-    if (archiveOpen.events) html += renderEventList(past, true);
   }
 
   html += '<div class="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
@@ -422,62 +426,62 @@ function renderEvents() {
   el.innerHTML = html;
 }
 
-function renderEventList(list, isPastList) {
-  if (!list.length) return isPastList ? '' : emptyState("Noch keine Events angelegt.");
-  const items = list.map(ev => {
-    const guests = ev.guests || [];
-    const counts = { zugesagt:0, abgesagt:0, eingeladen:0, ersatz:0, vertretung:0 };
-    guests.forEach(g => { if (counts[g.status] !== undefined) counts[g.status]++; });
-    const positiv = counts.zugesagt + counts.vertretung;
-    const isOpen = openEvents[ev.id];
-    const dt = fmtDate(ev.date);
+function renderEventList(list) {
+  if (!list.length) return emptyState("Noch keine Events angelegt.");
+  return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + groupByYearHtml(list, 'date', ev => eventCardHtml(ev, {})) + '</div>';
+}
 
-    let html = '<li class="'+(isPastList?'opacity-70 ':'')+'">';
-    html += '<div class="flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleEvent(\''+ev.id+'\')">';
-    html += '<div class="flex items-center gap-3 min-w-0">';
-    html += dateBlock(dt);
-    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(ev.title)+'</div><div class="text-xs text-slate-400">'+esc(dt.weekday)+'</div></div>';
-    html += '</div>';
-    html += '<div class="flex items-center gap-2 shrink-0">';
-    html += '<div class="hidden sm:flex items-center gap-1">';
-    if (positiv)           html += '<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">✓ '+positiv+'</span>';
-    if (counts.abgesagt)   html += '<span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">✗ '+counts.abgesagt+'</span>';
-    if (counts.eingeladen) html += '<span class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">✉ '+counts.eingeladen+'</span>';
-    if (counts.ersatz)     html += '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">⇄ '+counts.ersatz+'</span>';
-    html += '</div>';
-    html += '<button onclick="event.stopPropagation();deleteEvent(\''+ev.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
-    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
-    html += '</div></div>';
+function eventCardHtml(ev, opts) {
+  opts = opts || {};
+  const guests = ev.guests || [];
+  const counts = { zugesagt:0, abgesagt:0, eingeladen:0, ersatz:0, vertretung:0 };
+  guests.forEach(g => { if (counts[g.status] !== undefined) counts[g.status]++; });
+  const positiv = counts.zugesagt + counts.vertretung;
+  const isOpen = openEvents[ev.id];
+  const dt = fmtDate(ev.date);
 
-    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 sm:p-5">';
-    if (guests.length > 0) {
-      html += '<table class="w-full text-sm"><thead><tr class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><th class="pb-2 pr-2 text-left">Name</th><th class="pb-2 pr-2 text-left">Status</th><th class="pb-2 pr-2 text-left">Notiz</th><th class="pb-2"></th></tr></thead><tbody class="divide-y divide-slate-100">';
-      guests.forEach((g,gi) => {
-        html += '<tr>';
-        html += '<td class="py-2 pr-2 font-semibold text-slate-900 whitespace-nowrap">'+esc(g.name)+'</td>';
-        html += '<td class="py-2 pr-2"><select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[g.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setGuestStatus(\''+ev.id+'\','+gi+',this.value)">';
-        Object.entries(STATUS_LABELS).forEach(([val,lbl]) => {
-          html += '<option value="'+val+'"'+(g.status===val?' selected':'')+'>'+lbl+'</option>';
-        });
-        html += '</select></td>';
-        html += '<td class="py-2 pr-2"><input class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs focus:border-slate-400 focus:outline-none" value="'+esc(g.note||'')+'" placeholder="z.B. spricht Grußworte…" onchange="setGuestNote(\''+ev.id+'\','+gi+',this.value)" /></td>';
-        html += '<td class="py-2 text-right"><button class="text-slate-300 hover:text-red-600" onclick="removeGuest(\''+ev.id+'\','+gi+')">✕</button></td>';
-        html += '</tr>';
+  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleEvent(\''+ev.id+'\')">';
+  html += '<div class="flex items-center gap-2.5 min-w-0">';
+  html += dateBlock(dt);
+  html += '<div class="min-w-0">';
+  if (opts.showCategory) html += '<div class="text-[9px] font-bold uppercase tracking-wide text-slate-400">🎖️ Ehrengäste</div>';
+  html += '<div class="truncate text-sm font-semibold text-slate-900">'+esc(ev.title)+'</div><div class="truncate text-[11px] text-slate-400">'+esc(dt.weekday)+'</div>';
+  html += '</div></div>';
+  html += '<div class="flex items-center gap-1 shrink-0">';
+  if (positiv)           html += '<span class="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">✓'+positiv+'</span>';
+  if (counts.abgesagt)   html += '<span class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">✗'+counts.abgesagt+'</span>';
+  html += '<button onclick="event.stopPropagation();deleteEvent(\''+ev.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 text-xs" title="Löschen">🗑️</button>';
+  html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
+  html += '</div></div>';
+
+  html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4">';
+  if (guests.length > 0) {
+    html += '<table class="w-full text-sm"><thead><tr class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><th class="pb-2 pr-2 text-left">Name</th><th class="pb-2 pr-2 text-left">Status</th><th class="pb-2 pr-2 text-left">Notiz</th><th class="pb-2"></th></tr></thead><tbody class="divide-y divide-slate-100">';
+    guests.forEach((g,gi) => {
+      html += '<tr>';
+      html += '<td class="py-2 pr-2 font-semibold text-slate-900 whitespace-nowrap">'+esc(g.name)+'</td>';
+      html += '<td class="py-2 pr-2"><select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[g.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setGuestStatus(\''+ev.id+'\','+gi+',this.value)">';
+      Object.entries(STATUS_LABELS).forEach(([val,lbl]) => {
+        html += '<option value="'+val+'"'+(g.status===val?' selected':'')+'>'+lbl+'</option>';
       });
-      html += '</tbody></table>';
-    } else {
-      html += '<div class="text-sm text-slate-400">Noch keine Gäste eingeladen.</div>';
-    }
-    html += '<div class="mt-4">'+microLabel("Notizen zum Event")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" id="note-'+ev.id+'" oninput="autoGrow(this);saveNote(\''+ev.id+'\',this.value)" placeholder="Weitere Infos zum Event…">'+esc(ev.note||'')+'</textarea></div>';
-    html += '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">';
-    html += '<select class="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="gs-'+ev.id+'"><option value="">– Person auswählen –</option>';
-    const already = guests.map(g => g.name);
-    allPersons().forEach(p => { if (!already.includes(p)) html += '<option value="'+esc(p)+'">'+esc(p)+'</option>'; });
-    html += '</select><button class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700" onclick="addGuest(\''+ev.id+'\')">+ Einladen</button></div>';
-    html += '</div></li>';
-    return html;
-  }).join("");
-  return '<ul class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">'+items+'</ul>';
+      html += '</select></td>';
+      html += '<td class="py-2 pr-2"><input class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs focus:border-slate-400 focus:outline-none" value="'+esc(g.note||'')+'" placeholder="z.B. spricht Grußworte…" onchange="setGuestNote(\''+ev.id+'\','+gi+',this.value)" /></td>';
+      html += '<td class="py-2 text-right"><button class="text-slate-300 hover:text-red-600" onclick="removeGuest(\''+ev.id+'\','+gi+')">✕</button></td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+  } else {
+    html += '<div class="text-sm text-slate-400">Noch keine Gäste eingeladen.</div>';
+  }
+  html += '<div class="mt-4">'+microLabel("Notizen zum Event")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" id="note-'+ev.id+'" oninput="autoGrow(this);saveNote(\''+ev.id+'\',this.value)" placeholder="Weitere Infos zum Event…">'+esc(ev.note||'')+'</textarea></div>';
+  html += '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">';
+  html += '<select class="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="gs-'+ev.id+'"><option value="">– Person auswählen –</option>';
+  const already = guests.map(g => g.name);
+  allPersons().forEach(p => { if (!already.includes(p)) html += '<option value="'+esc(p)+'">'+esc(p)+'</option>'; });
+  html += '</select><button class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700" onclick="addGuest(\''+ev.id+'\')">+ Einladen</button></div>';
+  html += '</div></div>';
+  return html;
 }
 
 function renderPersons() {
@@ -510,7 +514,7 @@ function renderPersons() {
 
 // ── Ehrengäste actions ────────────────────────────────────────
 function autoGrow(el) { el.style.height="auto"; el.style.height=el.scrollHeight+"px"; }
-function toggleEvent(id) { openEvents[id]=!openEvents[id]; renderEvents(); }
+function toggleEvent(id) { openEvents[id]=!openEvents[id]; renderEvents(); renderArchiv(); }
 function startAddEvent() { addingEvent=true; renderEvents(); setTimeout(()=>{ const el=document.getElementById("new-event-title"); if(el) el.focus(); },50); }
 function cancelAddEvent() { addingEvent=false; renderEvents(); }
 function confirmAddEvent() {
@@ -561,12 +565,7 @@ function removeCustomPerson(i) { data.customPersons.splice(i,1); render(); sched
 // ══ TERMINANFRAGEN EINGEHEND ════════════════════════════════
 function renderIncoming() {
   const el = document.getElementById("section-incoming");
-  const sorted = [...data.incoming].sort((a,b) => {
-    if (a.datum && b.datum) return new Date(a.datum) - new Date(b.datum);
-    if (a.datum) return -1; if (b.datum) return 1; return 0;
-  });
-  const current = sorted.filter(r => !isPast(r.datum));
-  const past    = sorted.filter(r => isPast(r.datum));
+  const current = [...data.incoming].filter(r => !isPast(r.datum)).sort(dateAsc('datum'));
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen eingehend</h2>';
   html += '<p class="mb-5 text-sm text-slate-500">Einladungen Dritter, bei denen das Direktorium selbst teilnehmen soll.</p>';
@@ -587,85 +586,93 @@ function renderIncoming() {
   } else {
     html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddIncoming()">+ Neue Anfrage erfassen</button>';
   }
-  if (past.length > 0) {
-    html += archiveLabel("incoming", past.length);
-    if (archiveOpen.incoming) html += renderIncomingList(past, true);
-  }
   el.innerHTML = html;
 }
 
-function renderIncomingList(list, isPastList) {
-  if (!list.length) return isPastList ? '' : emptyState("Noch keine Anfragen erfasst.");
-  return list.map(r => {
-    const isOpen = openIncoming[r.id];
-    const dt = fmtDate(r.datum);
-    const borderL = r.status === "muss_besetzt" ? "border-l-orange-400" : "border-l-slate-200";
-    let html = '<div class="mb-3 overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm '+(isPastList?'opacity-70 ':'')+'">';
-    html += '<div class="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleIncoming(\''+r.id+'\')">';
-    html += '<div class="flex items-center gap-3 min-w-0">';
-    html += incomingDateBlock(dt, r.uhrzeit, r.status);
-    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.titel||'(ohne Titel)')+'</div><div class="truncate text-xs text-slate-400">von '+esc(r.einlader||'–')+(r.ort?' · '+esc(r.ort):'')+'</div></div>';
-    html += '</div>';
-    html += '<div class="flex items-center gap-2 shrink-0">';
-    html += badge(r.status, INCOMING_STATUS_LABELS);
-    html += '<button onclick="event.stopPropagation();deleteIncoming(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
-    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
-    html += '</div></div>';
+function renderIncomingList(list) {
+  if (!list.length) return emptyState("Noch keine Anfragen erfasst.");
+  return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + groupByYearHtml(list, 'datum', r => incomingCardHtml(r, {})) + '</div>';
+}
 
-    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
-    html += '<div class="flex flex-wrap gap-4">';
-    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.einlader||'')+'" onchange="setIncomingField(\''+r.id+'\',\'einlader\',this.value)" /></div>';
-    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.titel||'')+'" onchange="setIncomingField(\''+r.id+'\',\'titel\',this.value)" /></div>';
-    html += '</div>';
-    html += '<div class="flex flex-wrap gap-4">';
-    html += '<div class="w-40">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.datum||'')+'" onchange="setIncomingField(\''+r.id+'\',\'datum\',this.value)" /></div>';
-    html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.uhrzeit||'')+'" onchange="setIncomingField(\''+r.id+'\',\'uhrzeit\',this.value)" /></div>';
-    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Ort")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ort||'')+'" onchange="setIncomingField(\''+r.id+'\',\'ort\',this.value)" placeholder="z.B. Festsaal Caritas…" /></div>';
-    html += '</div>';
+function incomingCardHtml(r, opts) {
+  opts = opts || {};
+  const isOpen = openIncoming[r.id];
+  const dt = fmtDate(r.datum);
+  const borderL = r.status === "muss_besetzt" ? "border-l-orange-400" : "border-l-slate-200";
+  let avatarsHtml = '';
+  if (r.status === 'zugesagt' && (r.direktorium||[]).length) {
+    avatarsHtml = '<span class="flex -space-x-1.5 mr-0.5">' + r.direktorium.map(n=>avatar(n,20)).join('') + '</span>';
+  }
 
-    html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setIncomingField(\''+r.id+'\',\'status\',this.value)">';
-    Object.entries(INCOMING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
-    html += '</select></div>';
+  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleIncoming(\''+r.id+'\')">';
+  html += '<div class="flex items-center gap-2.5 min-w-0">';
+  html += incomingDateBlock(dt, r.uhrzeit, r.status);
+  html += '<div class="min-w-0">';
+  if (opts.showCategory) html += '<div class="text-[9px] font-bold uppercase tracking-wide text-slate-400">📥 Eingehend</div>';
+  html += '<div class="truncate text-sm font-semibold text-slate-900">'+esc(r.titel||'(ohne Titel)')+'</div><div class="truncate text-[11px] text-slate-400">von '+esc(r.einlader||'–')+(r.ort?' · '+esc(r.ort):'')+'</div>';
+  html += '</div></div>';
+  html += '<div class="flex items-center gap-1.5 shrink-0">';
+  html += avatarsHtml;
+  html += badge(r.status, INCOMING_STATUS_LABELS);
+  html += '<button onclick="event.stopPropagation();deleteIncoming(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 text-xs" title="Löschen">🗑️</button>';
+  html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
+  html += '</div></div>';
 
-    html += '<div>'+microLabel("Direktorium vor Ort (Mehrfachauswahl)")+'<div class="flex flex-wrap gap-1.5">';
-    DIREKTORIUM.forEach(name => {
-      const active = (r.direktorium||[]).includes(name);
-      html += '<button type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors '+(active ? "border border-rose-300 bg-rose-50 text-rose-700" : "border border-slate-300 text-slate-600 hover:bg-slate-50")+'" onclick="toggleIncomingDirektorium(\''+r.id+'\',\''+esc(name).replace(/'/g,"&#39;")+'\')">'+avatar(name,16)+esc(name)+'</button>';
+  html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
+  html += '<div class="flex flex-wrap gap-4">';
+  html += '<div class="flex-1 min-w-[160px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.einlader||'')+'" onchange="setIncomingField(\''+r.id+'\',\'einlader\',this.value)" /></div>';
+  html += '<div class="flex-1 min-w-[160px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.titel||'')+'" onchange="setIncomingField(\''+r.id+'\',\'titel\',this.value)" /></div>';
+  html += '</div>';
+  html += '<div class="flex flex-wrap gap-4">';
+  html += '<div class="w-40">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.datum||'')+'" onchange="setIncomingField(\''+r.id+'\',\'datum\',this.value)" /></div>';
+  html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.uhrzeit||'')+'" onchange="setIncomingField(\''+r.id+'\',\'uhrzeit\',this.value)" /></div>';
+  html += '<div class="flex-1 min-w-[160px]">'+microLabel("Ort")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ort||'')+'" onchange="setIncomingField(\''+r.id+'\',\'ort\',this.value)" placeholder="z.B. Festsaal Caritas…" /></div>';
+  html += '</div>';
+
+  html += '<div class="flex flex-wrap items-end gap-3">';
+  html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setIncomingField(\''+r.id+'\',\'status\',this.value)">';
+  Object.entries(INCOMING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
+  html += '</select></div>';
+  if (r.status === 'delegiert') {
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Delegiert an")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.delegiertAn||'')+'" placeholder="Name eingeben…" onchange="setIncomingField(\''+r.id+'\',\'delegiertAn\',this.value)" /></div>';
+  }
+  html += '</div>';
+
+  html += '<div>'+microLabel("Direktorium vor Ort (Mehrfachauswahl)")+'<div class="flex flex-wrap gap-1.5">';
+  DIREKTORIUM.forEach(name => {
+    const active = (r.direktorium||[]).includes(name);
+    html += '<button type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors '+(active ? "border border-rose-300 bg-rose-50 text-rose-700" : "border border-slate-300 text-slate-600 hover:bg-slate-50")+'" onclick="toggleIncomingDirektorium(\''+r.id+'\',\''+esc(name).replace(/'/g,"&#39;")+'\')">'+avatar(name,16)+esc(name)+'</button>';
+  });
+  html += '</div></div>';
+
+  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+
+  html += '<div>'+microLabel("Einladung (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
+  if (r.einladungUrl) {
+    html += '<a href="'+esc(r.einladungUrl)+'" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">📎 '+esc(r.einladungName||'Einladung ansehen')+'</a>';
+    html += '<button type="button" class="text-xs text-slate-400 hover:text-red-600" onclick="removeIncomingFile(\''+r.id+'\')">entfernen</button>';
+  } else {
+    html += '<input type="file" id="file-'+r.id+'" accept=".pdf,.jpg,.jpeg,.png" class="text-xs text-slate-600" onchange="uploadIncomingFile(\''+r.id+'\', this)" />';
+  }
+  html += '<span id="upload-status-'+r.id+'" class="text-xs text-slate-400"></span>';
+  html += '</div></div>';
+
+  html += '<div>'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
+  const logEntries = [...(r.log||[])].reverse();
+  if (!logEntries.length) {
+    html += '<div class="text-xs text-slate-300">Noch keine Einträge.</div>';
+  } else {
+    logEntries.forEach(entry => {
+      const d = new Date(entry.ts);
+      const ts = d.toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit",year:"2-digit"}) + " " + d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+      html += '<div class="flex items-start gap-2 text-xs"><span class="shrink-0 font-mono text-slate-400">'+ts+'</span>'+avatar(entry.user,14)+'<span class="text-slate-600">'+esc(entry.text)+'</span></div>';
     });
-    html += '</div></div>';
+  }
+  html += '</div></div>';
 
-    html += '<div class="flex flex-wrap gap-4">';
-    html += '<div>'+microLabel("Bearbeitet von")+userSelectHtml('be-in-'+r.id, "setIncomingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
-    html += '</div>';
-
-    html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
-
-    html += '<div>'+microLabel("Einladung (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
-    if (r.einladungUrl) {
-      html += '<a href="'+esc(r.einladungUrl)+'" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">📎 '+esc(r.einladungName||'Einladung ansehen')+'</a>';
-      html += '<button type="button" class="text-xs text-slate-400 hover:text-red-600" onclick="removeIncomingFile(\''+r.id+'\')">entfernen</button>';
-    } else {
-      html += '<input type="file" id="file-'+r.id+'" accept=".pdf,.jpg,.jpeg,.png" class="text-xs text-slate-600" onchange="uploadIncomingFile(\''+r.id+'\', this)" />';
-    }
-    html += '<span id="upload-status-'+r.id+'" class="text-xs text-slate-400"></span>';
-    html += '</div></div>';
-
-    html += '<div>'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
-    const logEntries = [...(r.log||[])].reverse();
-    if (!logEntries.length) {
-      html += '<div class="text-xs text-slate-300">Noch keine Einträge.</div>';
-    } else {
-      logEntries.forEach(entry => {
-        const d = new Date(entry.ts);
-        const ts = d.toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit",year:"2-digit"}) + " " + d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
-        html += '<div class="flex items-start gap-2 text-xs"><span class="shrink-0 font-mono text-slate-400">'+ts+'</span>'+avatar(entry.user,14)+'<span class="text-slate-600">'+esc(entry.text)+'</span></div>';
-      });
-    }
-    html += '</div></div>';
-
-    html += '</div></div>';
-    return html;
-  }).join("");
+  html += '</div></div>';
+  return html;
 }
 
 function startAddIncoming() { addingIncoming=true; renderIncoming(); setTimeout(()=>{ const el=document.getElementById("new-incoming-einlader"); if(el) el.focus(); },50); }
@@ -678,7 +685,7 @@ function confirmAddIncoming() {
   const ort=document.getElementById("new-incoming-ort").value.trim();
   if(!titel && !einlader) return;
   const id=Date.now().toString();
-  const r = { id, einlader, titel, datum, uhrzeit, ort, status:"offen", direktorium:[], bearbeiter:currentUser||"", note:"", einladungUrl:"", einladungName:"", log:[] };
+  const r = { id, einlader, titel, datum, uhrzeit, ort, status:"offen", direktorium:[], delegiertAn:"", bearbeiter:currentUser||"", note:"", einladungUrl:"", einladungName:"", log:[] };
   addLog(r, "Anfrage angelegt");
   data.incoming.push(r);
   openIncoming[id]=true; addingIncoming=false; render(); scheduleSave();
@@ -687,23 +694,23 @@ function deleteIncoming(id) {
   if(!confirm("Anfrage wirklich löschen?")) return;
   data.incoming=data.incoming.filter(r=>r.id!==id); render(); scheduleSave();
 }
-function toggleIncoming(id) { openIncoming[id]=!openIncoming[id]; renderIncoming(); }
+function toggleIncoming(id) { openIncoming[id]=!openIncoming[id]; renderIncoming(); renderArchiv(); }
 function setIncomingField(id, key, value) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
   if (key === "status" && r.status !== value) {
     addLog(r, "Status geändert: "+(INCOMING_STATUS_LABELS[r.status]||r.status)+" → "+(INCOMING_STATUS_LABELS[value]||value));
   }
-  if (key === "bearbeiter" && r.bearbeiter !== value && value) {
-    addLog(r, "Bearbeiter gesetzt: "+value);
+  if (key === "delegiertAn" && value && r.delegiertAn !== value) {
+    addLog(r, "Delegiert an: "+value);
   }
-  r[key]=value; scheduleSave(); renderIncoming();
+  r[key]=value; scheduleSave(); renderIncoming(); renderArchiv();
 }
 function toggleIncomingDirektorium(id, name) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
   if(!r.direktorium) r.direktorium=[];
   if(r.direktorium.includes(name)) { r.direktorium=r.direktorium.filter(n=>n!==name); addLog(r, name+" entfernt"); }
   else { r.direktorium.push(name); addLog(r, name+" hinzugefügt"); }
-  scheduleSave(); renderIncoming();
+  scheduleSave(); renderIncoming(); renderArchiv();
 }
 function uploadIncomingFile(id, inputEl) {
   const file = inputEl.files[0]; if (!file) return;
@@ -739,12 +746,7 @@ function removeIncomingFile(id) {
 // ══ TERMINANFRAGEN AUSGEHEND ════════════════════════════════
 function renderOutgoing() {
   const el = document.getElementById("section-outgoing");
-  const sorted = [...data.outgoing].sort((a,b) => {
-    if (a.termin && b.termin) return new Date(a.termin) - new Date(b.termin);
-    if (a.termin) return -1; if (b.termin) return 1; return 0;
-  });
-  const current = sorted.filter(r => !isPast(r.termin));
-  const past    = sorted.filter(r => isPast(r.termin));
+  const current = [...data.outgoing].filter(r => !isPast(r.termin)).sort(dateAsc('termin'));
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen ausgehend</h2>';
   html += '<p class="mb-5 text-sm text-slate-500">Anfragen des Direktoriums nach außen, einen Termin bei jemandem zu bekommen.</p>';
@@ -761,61 +763,63 @@ function renderOutgoing() {
   } else {
     html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddOutgoing()">+ Neue Anfrage erfassen</button>';
   }
-  if (past.length > 0) {
-    html += archiveLabel("outgoing", past.length);
-    if (archiveOpen.outgoing) html += renderOutgoingList(past, true);
-  }
   el.innerHTML = html;
 }
 
-function renderOutgoingList(list, isPastList) {
-  if (!list.length) return isPastList ? '' : emptyState("Noch keine Anfragen erfasst.");
-  return list.map(r => {
-    const isOpen = openOutgoing[r.id];
-    const dt = fmtDate(r.termin);
-    const prio = r.prioritaet || "mittel";
-    const borderL = PRIORITY_BORDER_L[prio] || "border-l-slate-300";
-    let html = '<div class="mb-3 overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm '+(isPastList?'opacity-70 ':'')+'">';
-    html += '<div class="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleOutgoing(\''+r.id+'\')">';
-    html += '<div class="flex items-center gap-3 min-w-0">';
-    html += dateBlock(dt);
-    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.anlass||'(ohne Anlass)')+'</div><div class="truncate text-xs text-slate-400">bei '+esc(r.ziel||'–')+'</div></div>';
-    html += '</div>';
-    html += '<div class="flex items-center gap-2 shrink-0">';
-    html += '<span class="hidden sm:inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold '+(PRIORITY_BADGE[prio]||"bg-slate-100 text-slate-600")+'">'+esc(PRIORITY_LABELS[prio]||prio)+'</span>';
-    html += badge(r.status, OUTGOING_STATUS_LABELS);
-    html += '<button onclick="event.stopPropagation();deleteOutgoing(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
-    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
-    html += '</div></div>';
+function renderOutgoingList(list) {
+  if (!list.length) return emptyState("Noch keine Anfragen erfasst.");
+  return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + groupByYearHtml(list, 'termin', r => outgoingCardHtml(r, {})) + '</div>';
+}
 
-    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
-    html += '<div class="flex flex-wrap gap-4">';
-    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Zielperson / Organisation")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ziel||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'ziel\',this.value)" /></div>';
-    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.anlass||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'anlass\',this.value)" /></div>';
-    html += '<div class="w-44">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.termin||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'termin\',this.value)" /></div>';
-    html += '</div>';
+function outgoingCardHtml(r, opts) {
+  opts = opts || {};
+  const isOpen = openOutgoing[r.id];
+  const dt = fmtDate(r.termin);
+  const prio = r.prioritaet || "mittel";
+  const borderL = PRIORITY_BORDER_L[prio] || "border-l-slate-300";
 
-    html += '<div class="flex flex-wrap gap-6">';
-    html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'status\',this.value)">';
-    Object.entries(OUTGOING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
-    html += '</select></div>';
+  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleOutgoing(\''+r.id+'\')">';
+  html += '<div class="flex items-center gap-2.5 min-w-0">';
+  html += dateBlock(dt);
+  html += '<div class="min-w-0">';
+  if (opts.showCategory) html += '<div class="text-[9px] font-bold uppercase tracking-wide text-slate-400">📤 Ausgehend</div>';
+  html += '<div class="truncate text-sm font-semibold text-slate-900">'+esc(r.anlass||'(ohne Anlass)')+'</div><div class="truncate text-[11px] text-slate-400">bei '+esc(r.ziel||'–')+'</div>';
+  html += '</div></div>';
+  html += '<div class="flex items-center gap-1.5 shrink-0">';
+  html += '<span class="hidden sm:inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold '+(PRIORITY_BADGE[prio]||"bg-slate-100 text-slate-600")+'">'+esc(PRIORITY_LABELS[prio]||prio)+'</span>';
+  html += badge(r.status, OUTGOING_STATUS_LABELS);
+  html += '<button onclick="event.stopPropagation();deleteOutgoing(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 text-xs" title="Löschen">🗑️</button>';
+  html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
+  html += '</div></div>';
 
-    html += '<div>'+microLabel("Priorität")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(PRIORITY_SELECT[prio]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'prioritaet\',this.value)">';
-    Object.entries(PRIORITY_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(prio===v?' selected':'')+'>'+l+'</option>'; });
-    html += '</select></div>';
+  html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
+  html += '<div class="flex flex-wrap gap-4">';
+  html += '<div class="flex-1 min-w-[160px]">'+microLabel("Zielperson / Organisation")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ziel||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'ziel\',this.value)" /></div>';
+  html += '<div class="flex-1 min-w-[160px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.anlass||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'anlass\',this.value)" /></div>';
+  html += '<div class="w-44">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.termin||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'termin\',this.value)" /></div>';
+  html += '</div>';
 
-    html += '<div>'+microLabel("Beauftragt von")+'<select class="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 cursor-pointer outline-none" onchange="setOutgoingField(\''+r.id+'\',\'beauftragt\',this.value)">';
-    html += '<option value="">– wählen –</option>';
-    DIREKTORIUM.forEach(name => { html += '<option value="'+esc(name)+'"'+(r.beauftragt===name?' selected':'')+'>'+esc(name)+'</option>'; });
-    html += '</select></div>';
-    html += '</div>';
+  html += '<div class="flex flex-wrap gap-6">';
+  html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'status\',this.value)">';
+  Object.entries(OUTGOING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
+  html += '</select></div>';
 
-    html += '<div>'+microLabel("Bearbeitet von")+userSelectHtml('be-out-'+r.id, "setOutgoingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
+  html += '<div>'+microLabel("Priorität")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(PRIORITY_SELECT[prio]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'prioritaet\',this.value)">';
+  Object.entries(PRIORITY_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(prio===v?' selected':'')+'>'+l+'</option>'; });
+  html += '</select></div>';
 
-    html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
-    html += '</div></div>';
-    return html;
-  }).join("");
+  html += '<div>'+microLabel("Beauftragt von")+'<select class="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 cursor-pointer outline-none" onchange="setOutgoingField(\''+r.id+'\',\'beauftragt\',this.value)">';
+  html += '<option value="">– wählen –</option>';
+  DIREKTORIUM.forEach(name => { html += '<option value="'+esc(name)+'"'+(r.beauftragt===name?' selected':'')+'>'+esc(name)+'</option>'; });
+  html += '</select></div>';
+  html += '</div>';
+
+  html += '<div>'+microLabel("Bearbeitet von")+userSelectHtml('be-out-'+r.id, "setOutgoingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
+
+  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+  html += '</div></div>';
+  return html;
 }
 
 function startAddOutgoing() { addingOutgoing=true; renderOutgoing(); setTimeout(()=>{ const el=document.getElementById("new-outgoing-ziel"); if(el) el.focus(); },50); }
@@ -833,10 +837,42 @@ function deleteOutgoing(id) {
   if(!confirm("Anfrage wirklich löschen?")) return;
   data.outgoing=data.outgoing.filter(r=>r.id!==id); render(); scheduleSave();
 }
-function toggleOutgoing(id) { openOutgoing[id]=!openOutgoing[id]; renderOutgoing(); }
+function toggleOutgoing(id) { openOutgoing[id]=!openOutgoing[id]; renderOutgoing(); renderArchiv(); }
 function setOutgoingField(id, key, value) {
   const r=data.outgoing.find(x=>x.id===id); if(!r) return;
-  r[key]=value; scheduleSave(); renderOutgoing();
+  r[key]=value; scheduleSave(); renderOutgoing(); renderArchiv();
+}
+
+// ══ ARCHIV (alle Kategorien gemeinsam) ══════════════════════
+function renderArchiv() {
+  const el = document.getElementById("section-archiv");
+  if (!el) return;
+  const pastEvents = data.events.filter(e => isPast(e.date));
+  const pastIncoming = data.incoming.filter(r => isPast(r.datum));
+  const pastOutgoing = data.outgoing.filter(r => isPast(r.termin));
+  const total = pastEvents.length + pastIncoming.length + pastOutgoing.length;
+
+  let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Archiv</h2>';
+  html += '<p class="mb-5 text-sm text-slate-500">Vergangene Ehrengäste-Events sowie eingehende und ausgehende Terminanfragen, zusammengefasst.</p>';
+  if (!total) { html += emptyState("Noch nichts im Archiv."); el.innerHTML = html; return; }
+
+  const tagged = [
+    ...pastEvents.map(e => ({ date: e.date, html: eventCardHtml(e, { muted:true, showCategory:true }) })),
+    ...pastIncoming.map(r => ({ date: r.datum, html: incomingCardHtml(r, { muted:true, showCategory:true }) })),
+    ...pastOutgoing.map(r => ({ date: r.termin, html: outgoingCardHtml(r, { muted:true, showCategory:true }) })),
+  ].sort((a,b) => {
+    if (a.date && b.date) return new Date(b.date) - new Date(a.date);
+    if (a.date) return -1; if (b.date) return 1; return 0;
+  });
+
+  let cardsHtml = ''; let lastYear;
+  tagged.forEach(t => {
+    const y = t.date ? new Date(t.date).getFullYear() : null;
+    if (y !== lastYear) { cardsHtml += yearHeader(y); lastYear = y; }
+    cardsHtml += t.html;
+  });
+  html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+cardsHtml+'</div>';
+  el.innerHTML = html;
 }
 </script>
 </body>
