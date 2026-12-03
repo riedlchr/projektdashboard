@@ -183,10 +183,11 @@ const PRIORITY_SELECT = { niedrig: "border-slate-300 bg-slate-50 text-slate-600"
 const PRIORITY_BORDER_L = { niedrig: "border-l-slate-300", mittel: "border-l-sky-400", hoch: "border-l-red-500" };
 
 let saveTimer = null;
-let data = { events: [], customPersons: [], incoming: [], outgoing: [] };
+let data = { events: [], customPersons: [], persons: [...PREDEFINED], incoming: [], outgoing: [] };
 let activeMainTab = "ehrengaeste", activeTab = "events";
 let addingEvent = false, addingIncoming = false, addingOutgoing = false;
 let openEvents = {}, openIncoming = {}, openOutgoing = {};
+let personMaintenanceOpen = false;
 let currentUser = localStorage.getItem("tk_current_user") || "";
 
 // ── Auth (persönlicher Zugangscode je Person) ──────────────────
@@ -248,6 +249,7 @@ async function loadData() {
     data = await r.json();
     if (!data.events) data.events = [];
     if (!data.customPersons) data.customPersons = [];
+    if (!data.persons) data.persons = [...PREDEFINED, ...data.customPersons];
     if (!data.incoming) data.incoming = [];
     if (!data.outgoing) data.outgoing = [];
     setSyncState("ok", "Geladen");
@@ -282,7 +284,7 @@ function saveNow() {
 
 // ── Helpers ───────────────────────────────────────────────────
 function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-function allPersons() { return [...PREDEFINED, ...data.customPersons]; }
+function allPersons() { return data.persons || []; }
 function fmtDate(d) {
   if (!d) return { full:"", day:"", num:"", month:"", weekday:"" };
   const dt = new Date(d); dt.setHours(12);
@@ -417,19 +419,6 @@ function renderEvents() {
     html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddEvent()">+ Neues Event anlegen</button>';
   }
 
-  html += '<div class="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
-  html += '<span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Eigene Person:</span>';
-  html += '<input class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-person-input" placeholder="Name eingeben…" onkeydown="if(event.key===\'Enter\')addCustomPerson()" />';
-  html += '<button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="addCustomPerson()">+ Hinzufügen</button>';
-  html += '</div>';
-  if (data.customPersons.length > 0) {
-    html += '<div class="mt-3 flex flex-wrap gap-2">';
-    data.customPersons.forEach((p,i) => {
-      html += '<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">'+esc(p)+'<button class="text-slate-400 hover:text-red-600" onclick="removeCustomPerson('+i+')">✕</button></span>';
-    });
-    html += '</div>';
-  }
-
   el.innerHTML = html;
 }
 
@@ -515,14 +504,39 @@ function eventCardHtml(ev, opts) {
 function renderPersons() {
   const el = document.getElementById("view-persons");
   const persons = allPersons();
-  if (!persons.length) { el.innerHTML = emptyState("Keine Personen."); return; }
+
+  let html = '<div class="mb-5">';
+  html += '<button class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700" onclick="togglePersonMaintenance()">🛠️ Gästeliste verwalten <span class="inline-block transition-transform '+(personMaintenanceOpen?'rotate-180':'')+'">▾</span></button>';
+  if (personMaintenanceOpen) {
+    html += '<div class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
+    if (persons.length) {
+      html += '<table class="w-full text-sm"><tbody class="divide-y divide-slate-100">';
+      persons.forEach((p,i) => {
+        html += '<tr>';
+        html += '<td class="py-1.5 pr-2"><input class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm focus:border-slate-400 focus:outline-none" value="'+esc(p)+'" onchange="renamePerson('+i+',this.value)" /></td>';
+        html += '<td class="py-1.5 pl-2 text-right w-8"><button class="text-slate-300 hover:text-red-600" onclick="deletePerson('+i+')" title="Entfernen">✕</button></td>';
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+    } else {
+      html += '<div class="text-xs text-slate-300">Noch keine Personen.</div>';
+    }
+    html += '<div class="mt-3 flex gap-2 border-t border-slate-100 pt-3">';
+    html += '<input class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-person-input" placeholder="Name eingeben…" onkeydown="if(event.key===\'Enter\')addPerson()" />';
+    html += '<button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="addPerson()">+ Hinzufügen</button>';
+    html += '</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+
+  if (!persons.length) { html += emptyState("Keine Personen."); el.innerHTML = html; return; }
   const sorted = [...persons].sort((a,b) => {
     const aY = data.events.some(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name===a && (g.status==='zugesagt'||g.status==='vertretung')));
     const bY = data.events.some(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name===b && (g.status==='zugesagt'||g.status==='vertretung')));
     if (aY && !bY) return -1; if (!aY && bY) return 1;
     return a.localeCompare(b, 'de');
   });
-  let html = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">';
+  html += '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">';
   sorted.forEach(person => {
     const apps = data.events
       .filter(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name === person))
@@ -589,13 +603,28 @@ function setGuestNote(eventId, gi, note) {
 function saveNote(eventId, value) {
   const ev=data.events.find(e=>e.id===eventId); if(ev){ ev.note=value; scheduleSave(); }
 }
-function addCustomPerson() {
+function togglePersonMaintenance() { personMaintenanceOpen=!personMaintenanceOpen; renderPersons(); }
+function addPerson() {
   const input=document.getElementById("new-person-input"); if(!input) return;
   const name=input.value.trim(); if(!name) return;
-  if(PREDEFINED.includes(name)||data.customPersons.includes(name)){ input.value=""; return; }
-  data.customPersons.push(name); input.value=""; render(); scheduleSave();
+  if(!data.persons) data.persons=[];
+  if(data.persons.includes(name)){ input.value=""; return; }
+  data.persons.push(name); input.value=""; render(); scheduleSave();
 }
-function removeCustomPerson(i) { data.customPersons.splice(i,1); render(); scheduleSave(); }
+function renamePerson(index, newName) {
+  newName = newName.trim();
+  const oldName = data.persons[index];
+  if (!newName || newName === oldName) { renderPersons(); return; }
+  if (data.persons.includes(newName)) { alert('"'+newName+'" gibt es bereits in der Gästeliste.'); renderPersons(); return; }
+  data.persons[index] = newName;
+  data.events.forEach(ev => (ev.guests||[]).forEach(g => { if (g.name === oldName) g.name = newName; }));
+  render(); scheduleSave();
+}
+function deletePerson(index) {
+  const name = data.persons[index];
+  if(!confirm('"'+name+'" aus der Gästeliste entfernen?\n\nBestehende Einladungen bei Events bleiben erhalten, die Person steht nur bei neuen Einladungen nicht mehr zur Auswahl.')) return;
+  data.persons.splice(index,1); render(); scheduleSave();
+}
 
 // ══ TERMINANFRAGEN EINGEHEND ════════════════════════════════
 function renderIncoming() {
