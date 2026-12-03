@@ -103,6 +103,7 @@ const PREDEFINED = [
 ];
 
 const STATUS_LABELS = {
+  soll_eingeladen_werden: "Soll eingeladen werden",
   eingeladen:  "Eingeladen",
   zugesagt:    "Zugesagt",
   abgesagt:    "Abgesagt",
@@ -149,6 +150,7 @@ const OUTGOING_STATUS_LABELS = {
 const PRIORITY_LABELS = { niedrig: "Niedrig", mittel: "Mittel", hoch: "Hoch" };
 
 const BADGE_COLORS = {
+  soll_eingeladen_werden: "bg-slate-100 text-slate-600",
   eingeladen:   "bg-sky-100 text-sky-700",
   zugesagt:     "bg-emerald-100 text-emerald-700",
   abgesagt:     "bg-red-100 text-red-700",
@@ -162,6 +164,7 @@ const BADGE_COLORS = {
   verschoben:   "bg-amber-100 text-amber-700",
 };
 const SELECT_COLORS = {
+  soll_eingeladen_werden: "border-slate-300 bg-slate-50 text-slate-600",
   eingeladen:   "border-sky-300 bg-sky-50 text-sky-700",
   zugesagt:     "border-emerald-300 bg-emerald-50 text-emerald-700",
   abgesagt:     "border-red-300 bg-red-50 text-red-700",
@@ -434,7 +437,7 @@ function renderEventList(list) {
 function eventCardHtml(ev, opts) {
   opts = opts || {};
   const guests = ev.guests || [];
-  const counts = { zugesagt:0, abgesagt:0, eingeladen:0, ersatz:0, vertretung:0 };
+  const counts = { soll_eingeladen_werden:0, zugesagt:0, abgesagt:0, eingeladen:0, ersatz:0, vertretung:0 };
   guests.forEach(g => { if (counts[g.status] !== undefined) counts[g.status]++; });
   const positiv = counts.zugesagt + counts.vertretung;
   const isOpen = openEvents[ev.id];
@@ -448,9 +451,13 @@ function eventCardHtml(ev, opts) {
   if (opts.showCategory) html += '<div class="text-[9px] font-bold uppercase tracking-wide text-slate-400">🎖️ Ehrengäste</div>';
   html += '<div class="truncate text-sm font-semibold text-slate-900">'+esc(ev.title)+'</div><div class="truncate text-[11px] text-slate-400">'+esc(dt.weekday)+'</div>';
   html += '</div></div>';
-  html += '<div class="flex items-center gap-1 shrink-0">';
+  html += '<div class="flex items-center gap-1 shrink-0 flex-wrap justify-end max-w-[40%]">';
+  if (counts.soll_eingeladen_werden) html += '<span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">○'+counts.soll_eingeladen_werden+'</span>';
+  if (counts.eingeladen) html += '<span class="rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">✉'+counts.eingeladen+'</span>';
   if (positiv)           html += '<span class="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">✓'+positiv+'</span>';
+  if (counts.ersatz)     html += '<span class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">⇄'+counts.ersatz+'</span>';
   if (counts.abgesagt)   html += '<span class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">✗'+counts.abgesagt+'</span>';
+  html += '</div><div class="flex items-center gap-1 shrink-0">';
   html += '<button onclick="event.stopPropagation();deleteEvent(\''+ev.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 text-xs" title="Löschen">🗑️</button>';
   html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
   html += '</div></div>';
@@ -489,15 +496,15 @@ function renderPersons() {
   const persons = allPersons();
   if (!persons.length) { el.innerHTML = emptyState("Keine Personen."); return; }
   const sorted = [...persons].sort((a,b) => {
-    const aY = data.events.some(ev => (ev.guests||[]).find(g => g.name===a && (g.status==='zugesagt'||g.status==='vertretung')));
-    const bY = data.events.some(ev => (ev.guests||[]).find(g => g.name===b && (g.status==='zugesagt'||g.status==='vertretung')));
+    const aY = data.events.some(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name===a && (g.status==='zugesagt'||g.status==='vertretung')));
+    const bY = data.events.some(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name===b && (g.status==='zugesagt'||g.status==='vertretung')));
     if (aY && !bY) return -1; if (!aY && bY) return 1;
     return a.localeCompare(b, 'de');
   });
   let html = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">';
   sorted.forEach(person => {
     const apps = data.events
-      .filter(ev => (ev.guests||[]).find(g => g.name === person))
+      .filter(ev => !isPast(ev.date) && (ev.guests||[]).find(g => g.name === person))
       .map(ev => ({ title: ev.title, date: ev.date, status: ev.guests.find(g => g.name === person).status }))
       .sort((a,b) => { if(a.date&&b.date) return new Date(a.date)-new Date(b.date); return 0; });
     html += '<div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
@@ -535,7 +542,7 @@ function addGuest(eventId) {
   const ev=data.events.find(e=>e.id===eventId); if(!ev) return;
   if(!ev.guests) ev.guests=[];
   if(ev.guests.find(g=>g.name===sel.value)) return;
-  ev.guests.push({ name:sel.value, status:"eingeladen", note:"" });
+  ev.guests.push({ name:sel.value, status:"soll_eingeladen_werden", note:"" });
   render(); scheduleSave();
 }
 function removeGuest(eventId, gi) {
