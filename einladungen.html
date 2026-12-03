@@ -405,7 +405,9 @@ function renderEvents() {
   const el = document.getElementById("view-events");
   const current = [...data.events].filter(e => !isPast(e.date)).sort(dateAsc('date'));
 
-  let html = renderEventList(current);
+  let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Ehrengäste Management</h2>';
+  html += '<p class="mb-5 text-sm text-slate-500">Hier werden Einladungen zu Veranstaltungen der Caritas organisiert.</p>';
+  html += renderEventList(current);
   if (addingEvent) {
     html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
     html += '<div class="flex flex-wrap gap-4">';
@@ -631,7 +633,7 @@ function renderIncoming() {
   const current = [...data.incoming].filter(r => !isPast(r.datum)).sort(dateAsc('datum'));
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen eingehend</h2>';
-  html += '<p class="mb-5 text-sm text-slate-500">Einladungen Dritter, bei denen das Direktorium selbst teilnehmen soll.</p>';
+  html += '<p class="mb-5 text-sm text-slate-500">Einladungen Dritter, bei denen das Direktorium bzw. einzelne Direktor*innen teilnehmen sollen.</p>';
   html += renderIncomingList(current);
   if (addingIncoming) {
     html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
@@ -812,7 +814,7 @@ function renderOutgoing() {
   const current = [...data.outgoing].filter(r => !isPast(r.termin)).sort(dateAsc('termin'));
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen ausgehend</h2>';
-  html += '<p class="mb-5 text-sm text-slate-500">Anfragen des Direktoriums nach außen, einen Termin bei jemandem zu bekommen.</p>';
+  html += '<p class="mb-5 text-sm text-slate-500">Anfragen des Direktoriums bzw. einzelner Direktor*innen nach außen, einen Termin bei jemandem zu bekommen.</p>';
   html += renderOutgoingList(current);
   if (addingOutgoing) {
     html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
