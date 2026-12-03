@@ -3,182 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ehrengäste-Management</title>
+<title>Terminkoordination Direktorium – Caritas St. Pölten</title>
+<script src="https://cdn.tailwindcss.com"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #f0f4f8; font-family: Helvetica, Arial, sans-serif; min-height: 100vh; color: #111; }
-
-  .header { background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%); padding: 20px 28px; box-shadow: 0 2px 12px rgba(185,28,28,0.3); }
-  .header-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .header-left .label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.65); text-transform: uppercase; margin-bottom: 2px; }
-  .header-left h1 { font-size: 22px; font-weight: 700; color: #fff; }
-  .header-right { display: flex; align-items: center; gap: 10px; }
-  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.4); flex-shrink: 0; }
-  .sync-dot.ok { background: #4ade80; }
-  .sync-dot.busy { background: #fbbf24; animation: pulse 1s infinite; }
-  .sync-dot.err { background: #f87171; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
-  .sync-label { font-size: 12px; color: rgba(255,255,255,0.8); }
-  .btn-logout { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; cursor: pointer; font-size: 12px; font-family: inherit; padding: 4px 10px; border-radius: 6px; }
-  .btn-logout:hover { background: rgba(255,255,255,0.25); }
-
-  .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
-
-  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #fff; border-radius: 12px; padding: 4px; width: fit-content; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-  .tab { padding: 8px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: transparent; color: #9ca3af; font-family: inherit; transition: all 0.15s; }
-  .tab.active { background: #b91c1c; color: #fff; box-shadow: 0 2px 6px rgba(185,28,28,0.3); }
-
-  /* Status colors */
-  .badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 20px; padding: 2px 9px; white-space: nowrap; }
-  .badge-eingeladen  { background: #dbeafe; color: #1d4ed8; }
-  .badge-zugesagt    { background: #dcfce7; color: #15803d; }
-  .badge-abgesagt    { background: #fee2e2; color: #b91c1c; }
-  .badge-ersatz      { background: #fef3c7; color: #b45309; }
-  .badge-vertretung  { background: #dcfce7; color: #15803d; }
-
-  /* Event cards */
-  .events { display: flex; flex-direction: column; gap: 12px; }
-  .section-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #9ca3af; text-transform: uppercase; margin: 20px 0 10px; display: flex; align-items: center; gap: 10px; }
-  .section-label::after { content: ""; flex: 1; height: 1px; background: #e5e7eb; }
-
-  .event-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); transition: box-shadow 0.2s; }
-  .event-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.10); }
-  .event-card.past { opacity: 0.75; }
-  .event-header { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
-  .event-header:hover { background: #fafafa; }
-  .event-date-block { flex-shrink: 0; background: #f9fafb; border-radius: 10px; padding: 8px 12px; text-align: center; min-width: 54px; border: 1px solid #e5e7eb; }
-  .event-date-num { font-size: 20px; font-weight: 800; color: #111; line-height: 1; }
-  .event-date-month { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
-  .event-info { flex: 1; min-width: 0; }
-  .event-title { font-size: 15px; font-weight: 700; color: #111; }
-  .event-weekday { font-size: 11px; color: #9ca3af; margin-top: 1px; }
-  .event-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .event-stats { display: flex; gap: 4px; flex-wrap: wrap; }
-  .stat { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; display: flex; align-items: center; gap: 3px; }
-  .stat-z { background: #dcfce7; color: #15803d; }
-  .stat-a { background: #fee2e2; color: #b91c1c; }
-  .stat-e { background: #dbeafe; color: #1d4ed8; }
-  .stat-r { background: #fef3c7; color: #b45309; }
-  .event-actions button { background: none; border: none; cursor: pointer; font-size: 14px; padding: 4px 6px; border-radius: 6px; opacity: 0.4; }
-  .event-actions button:hover { opacity: 1; }
-  .chevron { font-size: 11px; color: #9ca3af; transition: transform 0.2s; margin-left: 4px; }
-  .chevron.open { transform: rotate(180deg); }
-
-  .event-body { border-top: 1px solid #f3f4f6; padding: 16px 20px; display: none; }
-  .event-body.open { display: block; }
-
-  .guests-table { width: 100%; border-collapse: collapse; }
-  .guests-table th { text-align: left; font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 10px; }
-  .guests-table td { padding: 8px 10px; font-size: 13px; border-top: 1px solid #f3f4f6; vertical-align: top; }
-  .guests-table tr:first-child td { border-top: none; }
-  .guest-name-cell { font-weight: 700; color: #111; }
-  .guest-note-input { font-size: 12px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 4px 8px; font-family: inherit; color: #374151; outline: none; width: 100%; background: #fafafa; }
-  .guest-note-input:focus { border-color: #9ca3af; }
-
-  .status-select { font-size: 12px; font-weight: 700; border: 1.5px solid #e5e7eb; border-radius: 20px; padding: 3px 10px; font-family: inherit; cursor: pointer; outline: none; background: #f9fafb; }
-  .status-select.eingeladen { border-color: #93c5fd; color: #1d4ed8; background: #dbeafe; }
-  .status-select.zugesagt   { border-color: #86efac; color: #15803d; background: #dcfce7; }
-  .status-select.abgesagt   { border-color: #fca5a5; color: #b91c1c; background: #fee2e2; }
-  .status-select.ersatz     { border-color: #fcd34d; color: #b45309; background: #fef3c7; }
-  .status-select.vertretung { border-color: #86efac; color: #15803d; background: #dcfce7; }
-
-  .btn-remove-guest { background: none; border: none; cursor: pointer; color: #d1d5db; font-size: 14px; }
-  .btn-remove-guest:hover { color: #b91c1c; }
-
-  .event-note-label { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; margin: 14px 0 5px; display: block; }
-  .event-note { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; font-family: inherit; color: #374151; resize: none; outline: none; line-height: 1.5; background: #fafafa; width: 100%; overflow: hidden; min-height: 40px; }
-  .event-note:focus { border-color: #9ca3af; }
-
-  .add-guest-row { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 12px; border-top: 1px solid #f3f4f6; }
-  .guest-select { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 7px 10px; font-family: inherit; outline: none; background: #fff; flex: 1; min-width: 180px; }
-  .btn-add-guest { padding: 7px 16px; border-radius: 8px; border: none; background: #b91c1c; color: #fff; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; }
-  .btn-add-guest:hover { background: #991b1b; }
-
-  /* Persons view */
-  .persons { display: flex; flex-wrap: wrap; gap: 10px; }
-  .person-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 16px; flex: 1 1 260px; min-width: 220px; max-width: 340px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-  .person-name { font-size: 14px; font-weight: 700; color: #111; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f3f4f6; }
-  .person-event-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; margin-bottom: 5px; }
-  .person-event-name { color: #374151; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .person-empty { font-size: 12px; color: #d1d5db; }
-
-  /* Add event */
-  .add-event-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 2px dashed #e5e7eb; border-radius: 14px; background: transparent; color: #9ca3af; font-size: 14px; cursor: pointer; font-family: inherit; width: 100%; transition: all 0.15s; }
-  .add-event-btn:hover { border-color: #b91c1c; color: #b91c1c; background: #fff5f5; }
-
-  .add-event-form { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
-  .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .form-field { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 160px; }
-  .form-label { font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; }
-  .form-input { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 9px 12px; font-family: inherit; color: #111; outline: none; transition: border-color 0.15s; }
-  .form-input:focus { border-color: #b91c1c; }
-  .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
-  .btn-cancel { padding: 7px 16px; border-radius: 8px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; cursor: pointer; font-size: 13px; font-family: inherit; }
-  .btn-save   { padding: 7px 16px; border-radius: 8px; border: none; background: #b91c1c; color: #fff; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; }
-  .btn-save:hover { background: #991b1b; }
-
-  .add-person-section { margin-top: 20px; padding: 14px 16px; background: #fff; border-radius: 12px; border: 1.5px solid #e5e7eb; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .add-person-label { font-size: 12px; color: #9ca3af; white-space: nowrap; font-weight: 600; }
-  .add-person-input { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; font-family: inherit; color: #111; outline: none; flex: 1; min-width: 160px; }
-  .custom-persons-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .custom-person-tag { background: #f3f4f6; border-radius: 20px; padding: 3px 10px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
-  .custom-person-tag button { background: none; border: none; cursor: pointer; color: #9ca3af; font-size: 12px; padding: 0; }
-
-  /* Login */
-  .login-screen { text-align: center; padding: 80px 20px; }
-  .login-screen h2 { font-size: 20px; font-weight: 700; color: #111; margin-bottom: 8px; }
-  .login-screen p { font-size: 14px; color: #6b7280; margin-bottom: 28px; }
-  .btn-login-big { padding: 12px 28px; border-radius: 10px; border: none; background: #b91c1c; color: #fff; cursor: pointer; font-size: 15px; font-weight: 600; font-family: inherit; box-shadow: 0 2px 8px rgba(185,28,28,0.3); }
-  .login-form { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .login-code-input { font-size: 15px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; font-family: inherit; color: #111; outline: none; text-align: center; width: 220px; }
-  .login-code-input:focus { border-color: #b91c1c; }
-  .login-error { font-size: 13px; color: #b91c1c; min-height: 18px; }
-
-  .empty { color: #d1d5db; font-size: 13px; padding: 24px 0; text-align: center; width: 100%; }
-
-  @media (max-width: 600px) {
-    .person-card { flex: 1 1 100%; max-width: 100%; }
-    .form-row { flex-direction: column; }
-    .event-stats { display: none; }
+  body {
+    background:
+      radial-gradient(1100px 500px at 8% -10%, rgba(244, 63, 94, 0.07), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(99, 102, 241, 0.06), transparent 55%),
+      #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
+  textarea { font-family: inherit; }
 </style>
 </head>
-<body>
+<body class="min-h-screen text-slate-900">
 
-<div id="login-screen" class="login-screen" style="display:none">
-  <div style="font-size:40px;margin-bottom:16px;">🎖️</div>
-  <h2>Ehrengäste-Management</h2>
-  <p>Zugangscode eingeben, um fortzufahren.</p>
-  <div class="login-form">
-    <input type="password" class="login-code-input" id="access-code-input" placeholder="Zugangscode" onkeydown="if(event.key==='Enter')tryUnlock()" />
-    <button class="btn-login-big" onclick="tryUnlock()">🔓 Entsperren</button>
-    <div class="login-error" id="login-error"></div>
+<div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-6">
+  <div class="max-w-sm w-full text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-10">
+    <div class="text-4xl mb-4">🗂️</div>
+    <h2 class="text-lg font-semibold text-slate-900 mb-1">Terminkoordination Direktorium</h2>
+    <p class="text-sm text-slate-500 mb-7">Caritas St. Pölten · Zugangscode eingeben, um fortzufahren.</p>
+    <div class="flex flex-col items-center gap-3">
+      <input type="password" id="access-code-input" placeholder="Zugangscode" autocomplete="off" onkeydown="if(event.key==='Enter')tryUnlock()" class="w-56 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-center focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500" />
+      <button onclick="tryUnlock()" class="w-56 rounded-lg bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-700 transition-colors">🔓 Entsperren</button>
+      <div id="login-error" class="min-h-[18px] text-xs text-red-600"></div>
+    </div>
   </div>
 </div>
 
-<div id="app" style="display:none">
-  <div class="header">
-    <div class="header-inner">
-      <div class="header-left">
-        <div class="label">Caritas St. Pölten</div>
-        <h1>🎖️ Ehrengäste-Management</h1>
+<div id="app" class="hidden">
+  <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur-sm">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Caritas St. Pölten</div>
+        <h1 class="text-lg font-semibold text-slate-900">🗂️ Terminkoordination Direktorium</h1>
       </div>
-      <div class="header-right">
-        <div class="sync-dot" id="sync-dot"></div>
-        <span class="sync-label" id="sync-label">Verbinde…</span>
-        <button class="btn-logout" onclick="saveNow()">💾 Speichern</button>
-        <button class="btn-logout" onclick="lockApp()">Sperren</button>
+      <div class="flex items-center gap-3">
+        <select id="current-user-select" onchange="setCurrentUser(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"></select>
+        <div class="flex items-center gap-1.5 text-xs text-slate-500">
+          <span id="sync-dot" class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>
+          <span id="sync-label">Verbinde…</span>
+        </div>
+        <button onclick="saveNow()" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">💾 Speichern</button>
+        <button onclick="lockApp()" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-700">Sperren</button>
       </div>
     </div>
-  </div>
+    <div class="h-[3px] bg-gradient-to-r from-rose-500 via-amber-400 to-indigo-500"></div>
+  </header>
 
-  <div class="container">
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('events')" id="tab-events">📅 Nach Events</button>
-      <button class="tab" onclick="switchTab('persons')" id="tab-persons">👤 Nach Personen</button>
+  <div class="mx-auto max-w-[1100px] p-6 sm:p-8">
+    <nav class="mb-6 flex flex-wrap items-center gap-1">
+      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-ehrengaeste" onclick="switchMainTab('ehrengaeste')">🎖️ Ehrengäste</button>
+      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-incoming" onclick="switchMainTab('incoming')">📥 Terminanfragen eingehend</button>
+      <button class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors" id="tab-main-outgoing" onclick="switchMainTab('outgoing')">📤 Terminanfragen ausgehend</button>
+    </nav>
+
+    <div id="section-ehrengaeste">
+      <div class="mb-5 inline-flex gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+        <button class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors" id="tab-events" onclick="switchTab('events')">📅 Nach Events</button>
+        <button class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors" id="tab-persons" onclick="switchTab('persons')">👤 Nach Personen</button>
+      </div>
+      <div id="view-events"></div>
+      <div id="view-persons" class="hidden"></div>
     </div>
-    <div id="view-events"></div>
-    <div id="view-persons" style="display:none"></div>
+
+    <div id="section-incoming" class="hidden"></div>
+    <div id="section-outgoing" class="hidden"></div>
   </div>
 </div>
 
@@ -211,17 +101,78 @@ const STATUS_LABELS = {
   vertretung:  "Kommt in Vertretung",
 };
 
+const DIREKTORIUM = ["Christoph Riedl", "Karin Thallauer", "Franz Sturmlechner"];
+const ALL_USERS = [...DIREKTORIUM, "Elke Hauser", "Alexandra Scherzer", "Claudia Mosch"];
+const AVATAR_COLORS = {
+  "Christoph Riedl": "#64748B",
+  "Karin Thallauer": "#DB2777",
+  "Franz Sturmlechner": "#0D9488",
+  "Elke Hauser": "#3B82F6",
+  "Alexandra Scherzer": "#7C3AED",
+  "Claudia Mosch": "#F59E0B",
+};
+
+const INCOMING_STATUS_LABELS = {
+  offen:        "Offen",
+  muss_besetzt: "Muss besetzt werden",
+  zugesagt:     "Zugesagt",
+  abgesagt:     "Abgesagt",
+  delegiert:    "Delegiert",
+};
+const OUTGOING_STATUS_LABELS = {
+  angefragt:  "Angefragt",
+  bestaetigt: "Bestätigt",
+  abgesagt:   "Abgesagt",
+  verschoben: "Verschoben",
+};
+const PRIORITY_LABELS = { niedrig: "Niedrig", mittel: "Mittel", hoch: "Hoch" };
+
+const BADGE_COLORS = {
+  eingeladen:   "bg-sky-100 text-sky-700",
+  zugesagt:     "bg-emerald-100 text-emerald-700",
+  abgesagt:     "bg-red-100 text-red-700",
+  ersatz:       "bg-amber-100 text-amber-700",
+  vertretung:   "bg-emerald-100 text-emerald-700",
+  offen:        "bg-sky-100 text-sky-700",
+  muss_besetzt: "bg-orange-100 text-orange-700",
+  delegiert:    "bg-violet-100 text-violet-700",
+  angefragt:    "bg-sky-100 text-sky-700",
+  bestaetigt:   "bg-emerald-100 text-emerald-700",
+  verschoben:   "bg-amber-100 text-amber-700",
+};
+const SELECT_COLORS = {
+  eingeladen:   "border-sky-300 bg-sky-50 text-sky-700",
+  zugesagt:     "border-emerald-300 bg-emerald-50 text-emerald-700",
+  abgesagt:     "border-red-300 bg-red-50 text-red-700",
+  ersatz:       "border-amber-300 bg-amber-50 text-amber-700",
+  vertretung:   "border-emerald-300 bg-emerald-50 text-emerald-700",
+  offen:        "border-sky-300 bg-sky-50 text-sky-700",
+  muss_besetzt: "border-orange-300 bg-orange-50 text-orange-700",
+  delegiert:    "border-violet-300 bg-violet-50 text-violet-700",
+  angefragt:    "border-sky-300 bg-sky-50 text-sky-700",
+  bestaetigt:   "border-emerald-300 bg-emerald-50 text-emerald-700",
+  verschoben:   "border-amber-300 bg-amber-50 text-amber-700",
+};
+const PRIORITY_BADGE = { niedrig: "bg-slate-100 text-slate-600", mittel: "bg-sky-100 text-sky-700", hoch: "bg-red-100 text-red-700" };
+const PRIORITY_SELECT = { niedrig: "border-slate-300 bg-slate-50 text-slate-600", mittel: "border-sky-300 bg-sky-50 text-sky-700", hoch: "border-red-300 bg-red-50 text-red-700" };
+const PRIORITY_BORDER_L = { niedrig: "border-l-slate-300", mittel: "border-l-sky-400", hoch: "border-l-red-500" };
+
 let saveTimer = null;
-let data = { events: [], customPersons: [] };
-let activeTab = "events", addingEvent = false, openEvents = {}, archiveOpen = false;
+let data = { events: [], customPersons: [], incoming: [], outgoing: [] };
+let activeMainTab = "ehrengaeste", activeTab = "events";
+let addingEvent = false, addingIncoming = false, addingOutgoing = false;
+let openEvents = {}, openIncoming = {}, openOutgoing = {};
+let archiveOpen = { events: false, incoming: false, outgoing: false };
+let currentUser = localStorage.getItem("tk_current_user") || "";
 
 // ── Auth (gemeinsamer Zugangscode) ─────────────────────────────
 window.addEventListener("load", () => {
+  setupUserSelect();
   if (localStorage.getItem("einladungen_unlocked") === "1") {
     showApp();
     loadData();
   } else {
-    document.getElementById("login-screen").style.display = "";
+    document.getElementById("login-screen").classList.remove("hidden");
     setTimeout(() => { const el = document.getElementById("access-code-input"); if (el) el.focus(); }, 50);
   }
 });
@@ -239,15 +190,15 @@ function tryUnlock() {
 }
 function lockApp() {
   localStorage.removeItem("einladungen_unlocked");
-  document.getElementById("app").style.display = "none";
-  document.getElementById("login-screen").style.display = "";
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login-screen").classList.remove("hidden");
   const input = document.getElementById("access-code-input");
   if (input) input.value = "";
   document.getElementById("login-error").textContent = "";
 }
 function showApp() {
-  document.getElementById("login-screen").style.display = "none";
-  document.getElementById("app").style.display = "";
+  document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
 }
 
 // ── Gemeinsamer Speicher (Vercel KV) ────────────────────────────
@@ -255,7 +206,8 @@ function setSyncState(state, label) {
   const dot = document.getElementById("sync-dot");
   const lbl = document.getElementById("sync-label");
   if (!dot) return;
-  dot.className = "sync-dot" + (state ? " "+state : "");
+  const colors = { ok: "bg-emerald-400", busy: "bg-amber-400 animate-pulse", err: "bg-red-400" };
+  dot.className = "h-1.5 w-1.5 rounded-full " + (colors[state] || "bg-slate-300");
   lbl.textContent = label;
 }
 
@@ -267,6 +219,8 @@ async function loadData() {
     data = await r.json();
     if (!data.events) data.events = [];
     if (!data.customPersons) data.customPersons = [];
+    if (!data.incoming) data.incoming = [];
+    if (!data.outgoing) data.outgoing = [];
     setSyncState("ok", "Geladen");
     render();
   } catch(e) {
@@ -316,17 +270,69 @@ function isPast(d) {
   const dt = new Date(d); dt.setHours(0,0,0,0);
   return dt < today;
 }
+function badge(status, labels) {
+  const lbl = (labels||{})[status] || status;
+  return '<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold '+(BADGE_COLORS[status]||"bg-slate-100 text-slate-600")+'">'+esc(lbl)+'</span>';
+}
+function initials(name) { return (name||"").split(" ").filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase(); }
+function avatar(name, size) {
+  size = size || 20;
+  const color = AVATAR_COLORS[name] || "#94A3B8";
+  return '<span class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-1 ring-black/5" style="width:'+size+'px;height:'+size+'px;background:'+color+';font-size:'+Math.round(size*0.4)+'px;" title="'+esc(name)+'">'+esc(initials(name))+'</span>';
+}
+function userSelectHtml(id, onchange, selected, placeholder) {
+  let html = '<select id="'+id+'" onchange="'+onchange+'" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500">';
+  html += '<option value="">'+(placeholder||"– wählen –")+'</option>';
+  ALL_USERS.forEach(u => { html += '<option value="'+esc(u)+'"'+(selected===u?' selected':'')+'>'+esc(u)+'</option>'; });
+  html += '</select>';
+  return html;
+}
+function microLabel(text) { return '<div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">'+esc(text)+'</div>'; }
+function emptyState(text) { return '<div class="rounded-2xl border border-dashed border-slate-300 bg-white/50 p-10 text-center text-sm text-slate-400">'+esc(text)+'</div>'; }
+function archiveLabel(section, count) {
+  const open = archiveOpen[section];
+  return '<div class="mb-2 mt-6 flex cursor-pointer select-none items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600" onclick="toggleArchive(\''+section+'\')"><span>Archiv ('+count+')</span><span class="h-px flex-1 bg-slate-200"></span><span class="inline-block transition-transform '+(open?'rotate-180':'')+'">▼</span></div>';
+}
+function dateBlock(dt) {
+  if (!dt.day) return '';
+  return '<div class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center min-w-[52px]"><div class="text-lg font-extrabold leading-none text-slate-900">'+dt.day+'</div><div class="text-[10px] uppercase text-slate-400">'+esc(dt.month)+'</div></div>';
+}
+function toggleArchive(section) { archiveOpen[section] = !archiveOpen[section]; render(); }
+
+function setupUserSelect() {
+  const sel = document.getElementById("current-user-select");
+  sel.innerHTML = '<option value="">👤 Wer bist du?</option>' + ALL_USERS.map(u => '<option value="'+esc(u)+'"'+(currentUser===u?' selected':'')+'>'+esc(u)+'</option>').join("");
+  sel.value = currentUser;
+}
+function setCurrentUser(name) { currentUser = name; localStorage.setItem("tk_current_user", name); }
+
+function switchMainTab(tab) {
+  activeMainTab = tab;
+  ["ehrengaeste","incoming","outgoing"].forEach(t => {
+    const btn = document.getElementById("tab-main-"+t);
+    btn.className = "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " + (t===tab ? "bg-rose-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900");
+    document.getElementById("section-"+t).classList.toggle("hidden", t!==tab);
+  });
+}
 
 function switchTab(tab) {
   activeTab = tab;
-  document.getElementById("tab-events").classList.toggle("active", tab === "events");
-  document.getElementById("tab-persons").classList.toggle("active", tab === "persons");
-  document.getElementById("view-events").style.display = tab === "events" ? "" : "none";
-  document.getElementById("view-persons").style.display = tab === "persons" ? "" : "none";
+  ["events","persons"].forEach(t => {
+    const btn = document.getElementById("tab-"+t);
+    btn.className = "rounded-md px-3 py-1.5 text-xs font-medium transition-colors " + (t===tab ? "bg-rose-600 text-white" : "text-slate-500 hover:text-slate-900");
+  });
+  document.getElementById("view-events").classList.toggle("hidden", tab!=="events");
+  document.getElementById("view-persons").classList.toggle("hidden", tab!=="persons");
 }
 
-function render() { renderEvents(); renderPersons(); }
+function render() {
+  setupUserSelect();
+  switchMainTab(activeMainTab);
+  switchTab(activeTab);
+  renderEvents(); renderPersons(); renderIncoming(); renderOutgoing();
+}
 
+// ══ EHRENGÄSTE ══════════════════════════════════════════════
 function renderEvents() {
   const el = document.getElementById("view-events");
   const sorted = [...data.events].sort((a,b) => {
@@ -336,35 +342,33 @@ function renderEvents() {
   const current = sorted.filter(e => !isPast(e.date));
   const past    = sorted.filter(e => isPast(e.date));
 
-  let html = '<div class="events">';
+  let html = '';
   html += renderEventList(current);
   if (addingEvent) {
-    html += '<div class="add-event-form">';
-    html += '<div class="form-row">';
-    html += '<div class="form-field"><div class="form-label">Titel des Events</div><input class="form-input" id="new-event-title" placeholder="z.B. Jubiläumsfeier…" /></div>';
-    html += '<div class="form-field" style="max-width:180px"><div class="form-label">Datum</div><input type="date" class="form-input" id="new-event-date" /></div>';
+    html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Titel des Events")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-event-title" placeholder="z.B. Jubiläumsfeier…" /></div>';
+    html += '<div class="w-44">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-event-date" /></div>';
     html += '</div>';
-    html += '<div class="form-actions"><button class="btn-cancel" onclick="cancelAddEvent()">Abbrechen</button><button class="btn-save" onclick="confirmAddEvent()">Event anlegen</button></div>';
+    html += '<div class="mt-4 flex justify-end gap-2"><button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" onclick="cancelAddEvent()">Abbrechen</button><button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="confirmAddEvent()">Event anlegen</button></div>';
     html += '</div>';
   } else {
-    html += '<button class="add-event-btn" onclick="startAddEvent()">+ Neues Event anlegen</button>';
+    html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddEvent()">+ Neues Event anlegen</button>';
   }
   if (past.length > 0) {
-    html += '<div class="section-label" style="cursor:pointer" onclick="toggleArchive()">Archiv ('+past.length+') <span class="chevron'+(archiveOpen?' open':'')+'">▼</span></div>';
-    if (archiveOpen) html += renderEventList(past, true);
+    html += archiveLabel("events", past.length);
+    if (archiveOpen.events) html += renderEventList(past, true);
   }
-  html += '</div>';
 
-  // Custom person section
-  html += '<div class="add-person-section">';
-  html += '<span class="add-person-label">Eigene Person:</span>';
-  html += '<input class="add-person-input" id="new-person-input" placeholder="Name eingeben…" onkeydown="if(event.key===\'Enter\')addCustomPerson()" />';
-  html += '<button class="btn-save" onclick="addCustomPerson()">+ Hinzufügen</button>';
+  html += '<div class="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
+  html += '<span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Eigene Person:</span>';
+  html += '<input class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-person-input" placeholder="Name eingeben…" onkeydown="if(event.key===\'Enter\')addCustomPerson()" />';
+  html += '<button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="addCustomPerson()">+ Hinzufügen</button>';
   html += '</div>';
   if (data.customPersons.length > 0) {
-    html += '<div class="custom-persons-list">';
+    html += '<div class="mt-3 flex flex-wrap gap-2">';
     data.customPersons.forEach((p,i) => {
-      html += '<span class="custom-person-tag">'+esc(p)+'<button onclick="removeCustomPerson('+i+')">✕</button></span>';
+      html += '<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">'+esc(p)+'<button class="text-slate-400 hover:text-red-600" onclick="removeCustomPerson('+i+')">✕</button></span>';
     });
     html += '</div>';
   }
@@ -373,8 +377,8 @@ function renderEvents() {
 }
 
 function renderEventList(list, isPastList) {
-  if (!list.length) return isPastList ? '' : '<div class="empty">Noch keine Events angelegt.</div>';
-  return list.map(ev => {
+  if (!list.length) return isPastList ? '' : emptyState("Noch keine Events angelegt.");
+  const items = list.map(ev => {
     const guests = ev.guests || [];
     const counts = { zugesagt:0, abgesagt:0, eingeladen:0, ersatz:0, vertretung:0 };
     guests.forEach(g => { if (counts[g.status] !== undefined) counts[g.status]++; });
@@ -382,72 +386,75 @@ function renderEventList(list, isPastList) {
     const isOpen = openEvents[ev.id];
     const dt = fmtDate(ev.date);
 
-    let html = '<div class="event-card'+(isPastList?' past':'')+'">';
-    html += '<div class="event-header" onclick="toggleEvent(\''+ev.id+'\')">';
-    if (dt.day) {
-      html += '<div class="event-date-block"><div class="event-date-num">'+dt.day+'</div><div class="event-date-month">'+esc(dt.month)+'</div></div>';
-    }
-    html += '<div class="event-info"><div class="event-title">'+esc(ev.title)+'</div><div class="event-weekday">'+esc(dt.weekday)+'</div></div>';
-    html += '<div class="event-meta"><div class="event-stats">';
-    if (positiv)       html += '<span class="stat stat-z">✓ '+positiv+'</span>';
-    if (counts.abgesagt) html += '<span class="stat stat-a">✗ '+counts.abgesagt+'</span>';
-    if (counts.eingeladen) html += '<span class="stat stat-e">✉ '+counts.eingeladen+'</span>';
-    if (counts.ersatz)   html += '<span class="stat stat-r">⇄ '+counts.ersatz+'</span>';
+    let html = '<li class="'+(isPastList?'opacity-70 ':'')+'">';
+    html += '<div class="flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleEvent(\''+ev.id+'\')">';
+    html += '<div class="flex items-center gap-3 min-w-0">';
+    html += dateBlock(dt);
+    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(ev.title)+'</div><div class="text-xs text-slate-400">'+esc(dt.weekday)+'</div></div>';
     html += '</div>';
-    html += '<div class="event-actions"><button onclick="event.stopPropagation();deleteEvent(\''+ev.id+'\')" title="Löschen">🗑️</button></div>';
-    html += '<span class="chevron'+(isOpen?' open':'')+'">▼</span>';
+    html += '<div class="flex items-center gap-2 shrink-0">';
+    html += '<div class="hidden sm:flex items-center gap-1">';
+    if (positiv)           html += '<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">✓ '+positiv+'</span>';
+    if (counts.abgesagt)   html += '<span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">✗ '+counts.abgesagt+'</span>';
+    if (counts.eingeladen) html += '<span class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">✉ '+counts.eingeladen+'</span>';
+    if (counts.ersatz)     html += '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">⇄ '+counts.ersatz+'</span>';
+    html += '</div>';
+    html += '<button onclick="event.stopPropagation();deleteEvent(\''+ev.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
+    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
     html += '</div></div>';
 
-    html += '<div class="event-body'+(isOpen?' open':'')+'">';
+    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 sm:p-5">';
     if (guests.length > 0) {
-      html += '<table class="guests-table"><thead><tr><th>Name</th><th>Status</th><th>Notiz</th><th></th></tr></thead><tbody>';
+      html += '<table class="w-full text-sm"><thead><tr class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><th class="pb-2 pr-2 text-left">Name</th><th class="pb-2 pr-2 text-left">Status</th><th class="pb-2 pr-2 text-left">Notiz</th><th class="pb-2"></th></tr></thead><tbody class="divide-y divide-slate-100">';
       guests.forEach((g,gi) => {
-        html += '<tr><td class="guest-name-cell">'+esc(g.name)+'</td>';
-        html += '<td><select class="status-select '+g.status+'" onchange="setGuestStatus(\''+ev.id+'\','+gi+',this.value)">';
+        html += '<tr>';
+        html += '<td class="py-2 pr-2 font-semibold text-slate-900 whitespace-nowrap">'+esc(g.name)+'</td>';
+        html += '<td class="py-2 pr-2"><select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[g.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setGuestStatus(\''+ev.id+'\','+gi+',this.value)">';
         Object.entries(STATUS_LABELS).forEach(([val,lbl]) => {
           html += '<option value="'+val+'"'+(g.status===val?' selected':'')+'>'+lbl+'</option>';
         });
         html += '</select></td>';
-        html += '<td><input class="guest-note-input" value="'+esc(g.note||'')+'" placeholder="z.B. spricht Grußworte…" onchange="setGuestNote(\''+ev.id+'\','+gi+',this.value)" /></td>';
-        html += '<td><button class="btn-remove-guest" onclick="removeGuest(\''+ev.id+'\','+gi+')">✕</button></td>';
+        html += '<td class="py-2 pr-2"><input class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs focus:border-slate-400 focus:outline-none" value="'+esc(g.note||'')+'" placeholder="z.B. spricht Grußworte…" onchange="setGuestNote(\''+ev.id+'\','+gi+',this.value)" /></td>';
+        html += '<td class="py-2 text-right"><button class="text-slate-300 hover:text-red-600" onclick="removeGuest(\''+ev.id+'\','+gi+')">✕</button></td>';
         html += '</tr>';
       });
       html += '</tbody></table>';
     } else {
-      html += '<div style="font-size:13px;color:#d1d5db;padding:4px 0;">Noch keine Gäste eingeladen.</div>';
+      html += '<div class="text-sm text-slate-400">Noch keine Gäste eingeladen.</div>';
     }
-    html += '<span class="event-note-label">Notizen zum Event</span>';
-    html += '<textarea class="event-note" id="note-'+ev.id+'" oninput="autoGrow(this);saveNote(\''+ev.id+'\',this.value)" placeholder="Weitere Infos zum Event…">'+esc(ev.note||'')+'</textarea>';
-    html += '<div class="add-guest-row"><select class="guest-select" id="gs-'+ev.id+'"><option value="">– Person auswählen –</option>';
+    html += '<div class="mt-4">'+microLabel("Notizen zum Event")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" id="note-'+ev.id+'" oninput="autoGrow(this);saveNote(\''+ev.id+'\',this.value)" placeholder="Weitere Infos zum Event…">'+esc(ev.note||'')+'</textarea></div>';
+    html += '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">';
+    html += '<select class="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="gs-'+ev.id+'"><option value="">– Person auswählen –</option>';
     const already = guests.map(g => g.name);
     allPersons().forEach(p => { if (!already.includes(p)) html += '<option value="'+esc(p)+'">'+esc(p)+'</option>'; });
-    html += '</select><button class="btn-add-guest" onclick="addGuest(\''+ev.id+'\')">+ Einladen</button></div>';
-    html += '</div></div>';
+    html += '</select><button class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700" onclick="addGuest(\''+ev.id+'\')">+ Einladen</button></div>';
+    html += '</div></li>';
     return html;
   }).join("");
+  return '<ul class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">'+items+'</ul>';
 }
 
 function renderPersons() {
   const el = document.getElementById("view-persons");
   const persons = allPersons();
-  if (!persons.length) { el.innerHTML = '<div class="empty">Keine Personen.</div>'; return; }
+  if (!persons.length) { el.innerHTML = emptyState("Keine Personen."); return; }
   const sorted = [...persons].sort((a,b) => {
     const aY = data.events.some(ev => (ev.guests||[]).find(g => g.name===a && (g.status==='zugesagt'||g.status==='vertretung')));
     const bY = data.events.some(ev => (ev.guests||[]).find(g => g.name===b && (g.status==='zugesagt'||g.status==='vertretung')));
     if (aY && !bY) return -1; if (!aY && bY) return 1;
     return a.localeCompare(b, 'de');
   });
-  let html = '<div class="persons">';
+  let html = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">';
   sorted.forEach(person => {
     const apps = data.events
       .filter(ev => (ev.guests||[]).find(g => g.name === person))
       .map(ev => ({ title: ev.title, date: ev.date, status: ev.guests.find(g => g.name === person).status }))
       .sort((a,b) => { if(a.date&&b.date) return new Date(a.date)-new Date(b.date); return 0; });
-    html += '<div class="person-card"><div class="person-name">'+esc(person)+'</div>';
-    if (!apps.length) { html += '<div class="person-empty">Noch nicht eingeladen.</div>'; }
+    html += '<div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">';
+    html += '<div class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold text-slate-900">'+esc(person)+'</div>';
+    if (!apps.length) { html += '<div class="text-xs text-slate-300">Noch nicht eingeladen.</div>'; }
     else apps.forEach(a => {
-      html += '<div class="person-event-row"><span class="person-event-name">'+esc(a.title)+'</span>';
-      html += '<span class="badge badge-'+a.status+'">'+STATUS_LABELS[a.status]+'</span></div>';
+      html += '<div class="mb-1.5 flex items-center justify-between gap-2 text-xs"><span class="truncate text-slate-500">'+esc(a.title)+'</span>'+badge(a.status, STATUS_LABELS)+'</div>';
     });
     html += '</div>';
   });
@@ -455,10 +462,9 @@ function renderPersons() {
   el.innerHTML = html;
 }
 
-// ── Actions ───────────────────────────────────────────────────
+// ── Ehrengäste actions ────────────────────────────────────────
 function autoGrow(el) { el.style.height="auto"; el.style.height=el.scrollHeight+"px"; }
 function toggleEvent(id) { openEvents[id]=!openEvents[id]; renderEvents(); }
-function toggleArchive() { archiveOpen=!archiveOpen; renderEvents(); }
 function startAddEvent() { addingEvent=true; renderEvents(); setTimeout(()=>{ const el=document.getElementById("new-event-title"); if(el) el.focus(); },50); }
 function cancelAddEvent() { addingEvent=false; renderEvents(); }
 function confirmAddEvent() {
@@ -489,9 +495,7 @@ function removeGuest(eventId, gi) {
 function setGuestStatus(eventId, gi, status) {
   const ev=data.events.find(e=>e.id===eventId); if(!ev||!ev.guests[gi]) return;
   ev.guests[gi].status=status;
-  // Update select styling live
-  document.querySelectorAll(".status-select").forEach(s=>{ s.className="status-select "+s.value; });
-  scheduleSave(); renderPersons();
+  scheduleSave(); renderEvents(); renderPersons();
 }
 function setGuestNote(eventId, gi, note) {
   const ev=data.events.find(e=>e.id===eventId); if(!ev||!ev.guests[gi]) return;
@@ -507,6 +511,215 @@ function addCustomPerson() {
   data.customPersons.push(name); input.value=""; render(); scheduleSave();
 }
 function removeCustomPerson(i) { data.customPersons.splice(i,1); render(); scheduleSave(); }
+
+// ══ TERMINANFRAGEN EINGEHEND ════════════════════════════════
+function renderIncoming() {
+  const el = document.getElementById("section-incoming");
+  const sorted = [...data.incoming].sort((a,b) => {
+    if (a.datum && b.datum) return new Date(a.datum) - new Date(b.datum);
+    if (a.datum) return -1; if (b.datum) return 1; return 0;
+  });
+  const current = sorted.filter(r => !isPast(r.datum));
+  const past    = sorted.filter(r => isPast(r.datum));
+
+  let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen eingehend</h2>';
+  html += '<p class="mb-5 text-sm text-slate-500">Einladungen Dritter, bei denen das Direktorium selbst teilnehmen soll.</p>';
+  html += renderIncomingList(current);
+  if (addingIncoming) {
+    html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-einlader" placeholder="Wer hat eingeladen?" /></div>';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-titel" placeholder="z.B. Eröffnungsfeier…" /></div>';
+    html += '<div class="w-44">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-datum" /></div>';
+    html += '</div>';
+    html += '<div class="mt-4 flex justify-end gap-2"><button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" onclick="cancelAddIncoming()">Abbrechen</button><button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="confirmAddIncoming()">Anfrage anlegen</button></div>';
+    html += '</div>';
+  } else {
+    html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddIncoming()">+ Neue Anfrage erfassen</button>';
+  }
+  if (past.length > 0) {
+    html += archiveLabel("incoming", past.length);
+    if (archiveOpen.incoming) html += renderIncomingList(past, true);
+  }
+  el.innerHTML = html;
+}
+
+function renderIncomingList(list, isPastList) {
+  if (!list.length) return isPastList ? '' : emptyState("Noch keine Anfragen erfasst.");
+  return list.map(r => {
+    const isOpen = openIncoming[r.id];
+    const dt = fmtDate(r.datum);
+    const borderL = r.status === "muss_besetzt" ? "border-l-orange-400" : "border-l-slate-200";
+    let html = '<div class="mb-3 overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm '+(isPastList?'opacity-70 ':'')+'">';
+    html += '<div class="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleIncoming(\''+r.id+'\')">';
+    html += '<div class="flex items-center gap-3 min-w-0">';
+    html += dateBlock(dt);
+    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.titel||'(ohne Titel)')+'</div><div class="truncate text-xs text-slate-400">von '+esc(r.einlader||'–')+'</div></div>';
+    html += '</div>';
+    html += '<div class="flex items-center gap-2 shrink-0">';
+    html += badge(r.status, INCOMING_STATUS_LABELS);
+    html += '<button onclick="event.stopPropagation();deleteIncoming(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
+    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
+    html += '</div></div>';
+
+    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.einlader||'')+'" onchange="setIncomingField(\''+r.id+'\',\'einlader\',this.value)" /></div>';
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.titel||'')+'" onchange="setIncomingField(\''+r.id+'\',\'titel\',this.value)" /></div>';
+    html += '<div class="w-44">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.datum||'')+'" onchange="setIncomingField(\''+r.id+'\',\'datum\',this.value)" /></div>';
+    html += '</div>';
+
+    html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setIncomingField(\''+r.id+'\',\'status\',this.value)">';
+    Object.entries(INCOMING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
+    html += '</select></div>';
+
+    html += '<div>'+microLabel("Direktorium vor Ort (Mehrfachauswahl)")+'<div class="flex flex-wrap gap-1.5">';
+    DIREKTORIUM.forEach(name => {
+      const active = (r.direktorium||[]).includes(name);
+      html += '<button type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors '+(active ? "border border-rose-300 bg-rose-50 text-rose-700" : "border border-slate-300 text-slate-600 hover:bg-slate-50")+'" onclick="toggleIncomingDirektorium(\''+r.id+'\',\''+esc(name).replace(/'/g,"&#39;")+'\')">'+avatar(name,16)+esc(name)+'</button>';
+    });
+    html += '</div></div>';
+
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div>'+microLabel("Bearbeitet von")+userSelectHtml('be-in-'+r.id, "setIncomingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
+    html += '</div>';
+
+    html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+    html += '</div></div>';
+    return html;
+  }).join("");
+}
+
+function startAddIncoming() { addingIncoming=true; renderIncoming(); setTimeout(()=>{ const el=document.getElementById("new-incoming-einlader"); if(el) el.focus(); },50); }
+function cancelAddIncoming() { addingIncoming=false; renderIncoming(); }
+function confirmAddIncoming() {
+  const einlader=document.getElementById("new-incoming-einlader").value.trim();
+  const titel=document.getElementById("new-incoming-titel").value.trim();
+  const datum=document.getElementById("new-incoming-datum").value;
+  if(!titel && !einlader) return;
+  const id=Date.now().toString();
+  data.incoming.push({ id, einlader, titel, datum, status:"offen", direktorium:[], bearbeiter:currentUser||"", note:"" });
+  openIncoming[id]=true; addingIncoming=false; render(); scheduleSave();
+}
+function deleteIncoming(id) {
+  if(!confirm("Anfrage wirklich löschen?")) return;
+  data.incoming=data.incoming.filter(r=>r.id!==id); render(); scheduleSave();
+}
+function toggleIncoming(id) { openIncoming[id]=!openIncoming[id]; renderIncoming(); }
+function setIncomingField(id, key, value) {
+  const r=data.incoming.find(x=>x.id===id); if(!r) return;
+  r[key]=value; scheduleSave(); renderIncoming();
+}
+function toggleIncomingDirektorium(id, name) {
+  const r=data.incoming.find(x=>x.id===id); if(!r) return;
+  if(!r.direktorium) r.direktorium=[];
+  if(r.direktorium.includes(name)) r.direktorium=r.direktorium.filter(n=>n!==name);
+  else r.direktorium.push(name);
+  scheduleSave(); renderIncoming();
+}
+
+// ══ TERMINANFRAGEN AUSGEHEND ════════════════════════════════
+function renderOutgoing() {
+  const el = document.getElementById("section-outgoing");
+  const sorted = [...data.outgoing].sort((a,b) => {
+    if (a.termin && b.termin) return new Date(a.termin) - new Date(b.termin);
+    if (a.termin) return -1; if (b.termin) return 1; return 0;
+  });
+  const current = sorted.filter(r => !isPast(r.termin));
+  const past    = sorted.filter(r => isPast(r.termin));
+
+  let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen ausgehend</h2>';
+  html += '<p class="mb-5 text-sm text-slate-500">Anfragen des Direktoriums nach außen, einen Termin bei jemandem zu bekommen.</p>';
+  html += renderOutgoingList(current);
+  if (addingOutgoing) {
+    html += '<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Zielperson / Organisation")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-ziel" placeholder="Wer soll besucht werden?" /></div>';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-anlass" placeholder="Worum geht es?" /></div>';
+    html += '<div class="w-44">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-termin" /></div>';
+    html += '</div>';
+    html += '<div class="mt-4 flex justify-end gap-2"><button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" onclick="cancelAddOutgoing()">Abbrechen</button><button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="confirmAddOutgoing()">Anfrage anlegen</button></div>';
+    html += '</div>';
+  } else {
+    html += '<button class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/50 px-4 py-3 text-sm font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50" onclick="startAddOutgoing()">+ Neue Anfrage erfassen</button>';
+  }
+  if (past.length > 0) {
+    html += archiveLabel("outgoing", past.length);
+    if (archiveOpen.outgoing) html += renderOutgoingList(past, true);
+  }
+  el.innerHTML = html;
+}
+
+function renderOutgoingList(list, isPastList) {
+  if (!list.length) return isPastList ? '' : emptyState("Noch keine Anfragen erfasst.");
+  return list.map(r => {
+    const isOpen = openOutgoing[r.id];
+    const dt = fmtDate(r.termin);
+    const prio = r.prioritaet || "mittel";
+    const borderL = PRIORITY_BORDER_L[prio] || "border-l-slate-300";
+    let html = '<div class="mb-3 overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm '+(isPastList?'opacity-70 ':'')+'">';
+    html += '<div class="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleOutgoing(\''+r.id+'\')">';
+    html += '<div class="flex items-center gap-3 min-w-0">';
+    html += dateBlock(dt);
+    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.anlass||'(ohne Anlass)')+'</div><div class="truncate text-xs text-slate-400">bei '+esc(r.ziel||'–')+'</div></div>';
+    html += '</div>';
+    html += '<div class="flex items-center gap-2 shrink-0">';
+    html += '<span class="hidden sm:inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold '+(PRIORITY_BADGE[prio]||"bg-slate-100 text-slate-600")+'">'+esc(PRIORITY_LABELS[prio]||prio)+'</span>';
+    html += badge(r.status, OUTGOING_STATUS_LABELS);
+    html += '<button onclick="event.stopPropagation();deleteOutgoing(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600" title="Löschen">🗑️</button>';
+    html += '<span class="text-xs text-slate-300 transition-transform inline-block '+(isOpen?'rotate-180':'')+'">▼</span>';
+    html += '</div></div>';
+
+    html += '<div class="'+(isOpen?'block':'hidden')+' border-t border-slate-100 bg-slate-50/40 p-4 space-y-4">';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Zielperson / Organisation")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ziel||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'ziel\',this.value)" /></div>';
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.anlass||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'anlass\',this.value)" /></div>';
+    html += '<div class="w-44">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.termin||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'termin\',this.value)" /></div>';
+    html += '</div>';
+
+    html += '<div class="flex flex-wrap gap-6">';
+    html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'status\',this.value)">';
+    Object.entries(OUTGOING_STATUS_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(r.status===v?' selected':'')+'>'+l+'</option>'; });
+    html += '</select></div>';
+
+    html += '<div>'+microLabel("Priorität")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(PRIORITY_SELECT[prio]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setOutgoingField(\''+r.id+'\',\'prioritaet\',this.value)">';
+    Object.entries(PRIORITY_LABELS).forEach(([v,l]) => { html += '<option value="'+v+'"'+(prio===v?' selected':'')+'>'+l+'</option>'; });
+    html += '</select></div>';
+
+    html += '<div>'+microLabel("Beauftragt von")+'<select class="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 cursor-pointer outline-none" onchange="setOutgoingField(\''+r.id+'\',\'beauftragt\',this.value)">';
+    html += '<option value="">– wählen –</option>';
+    DIREKTORIUM.forEach(name => { html += '<option value="'+esc(name)+'"'+(r.beauftragt===name?' selected':'')+'>'+esc(name)+'</option>'; });
+    html += '</select></div>';
+    html += '</div>';
+
+    html += '<div>'+microLabel("Bearbeitet von")+userSelectHtml('be-out-'+r.id, "setOutgoingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
+
+    html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+    html += '</div></div>';
+    return html;
+  }).join("");
+}
+
+function startAddOutgoing() { addingOutgoing=true; renderOutgoing(); setTimeout(()=>{ const el=document.getElementById("new-outgoing-ziel"); if(el) el.focus(); },50); }
+function cancelAddOutgoing() { addingOutgoing=false; renderOutgoing(); }
+function confirmAddOutgoing() {
+  const ziel=document.getElementById("new-outgoing-ziel").value.trim();
+  const anlass=document.getElementById("new-outgoing-anlass").value.trim();
+  const termin=document.getElementById("new-outgoing-termin").value;
+  if(!ziel && !anlass) return;
+  const id=Date.now().toString();
+  data.outgoing.push({ id, ziel, anlass, termin, status:"angefragt", beauftragt:"", prioritaet:"mittel", bearbeiter:currentUser||"", note:"" });
+  openOutgoing[id]=true; addingOutgoing=false; render(); scheduleSave();
+}
+function deleteOutgoing(id) {
+  if(!confirm("Anfrage wirklich löschen?")) return;
+  data.outgoing=data.outgoing.filter(r=>r.id!==id); render(); scheduleSave();
+}
+function toggleOutgoing(id) { openOutgoing[id]=!openOutgoing[id]; renderOutgoing(); }
+function setOutgoingField(id, key, value) {
+  const r=data.outgoing.find(x=>x.id===id); if(!r) return;
+  r[key]=value; scheduleSave(); renderOutgoing();
+}
 </script>
 </body>
 </html>
