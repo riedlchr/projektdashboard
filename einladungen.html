@@ -39,7 +39,7 @@
         <h1 class="text-lg font-semibold text-slate-900">🗂️ Terminkoordination Direktorium</h1>
       </div>
       <div class="flex items-center gap-3">
-        <select id="current-user-select" onchange="setCurrentUser(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"></select>
+        <div id="current-user-badge" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"></div>
         <div class="flex items-center gap-1.5 text-xs text-slate-500">
           <span id="sync-dot" class="h-1.5 w-1.5 rounded-full bg-slate-300"></span>
           <span id="sync-label">Verbinde…</span>
@@ -73,9 +73,17 @@
 </div>
 
 <script>
-const ACCESS_CODE = "CSTPEhrengast";
+const USER_CODES = {
+  "Christoph Riedl": "9DURXGG",
+  "Karin Thallauer": "6K6XCWC",
+  "Franz Sturmlechner": "33AJL7B",
+  "Elke Hauser": "3ECJ8XG",
+  "Alexandra Scherzer": "UHQERJN",
+  "Claudia Mosch": "BXBFEC7",
+};
 const KV_READ = "https://projektdashboard-theta.vercel.app/api/einladungen-read";
 const KV_WRITE = "https://projektdashboard-theta.vercel.app/api/einladungen-write";
+const UPLOAD_URL = "https://projektdashboard-theta.vercel.app/api/einladungen-upload";
 const WRITE_SECRET = "caritas-einladungen-2026";
 
 const PREDEFINED = [
@@ -110,6 +118,18 @@ const AVATAR_COLORS = {
   "Elke Hauser": "#3B82F6",
   "Alexandra Scherzer": "#7C3AED",
   "Claudia Mosch": "#F59E0B",
+};
+const AVATAR_PHOTOS = {
+  "Christoph Riedl": { src: "avatars/christoph.jpg", pos: "center top", zoom: 1 },
+  "Karin Thallauer": { src: "avatars/karin.jpg", pos: "center 26%", zoom: 1.6 },
+  "Franz Sturmlechner": { src: "avatars/franz.jpg", pos: "center 10%", zoom: 1.35 },
+};
+const STATUS_TILE_COLORS = {
+  offen:        { box: "border-sky-200 bg-sky-50", text: "text-sky-700" },
+  muss_besetzt: { box: "border-orange-200 bg-orange-50", text: "text-orange-700" },
+  zugesagt:     { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-700" },
+  abgesagt:     { box: "border-red-200 bg-red-50", text: "text-red-700" },
+  delegiert:    { box: "border-violet-200 bg-violet-50", text: "text-violet-700" },
 };
 
 const INCOMING_STATUS_LABELS = {
@@ -165,10 +185,10 @@ let openEvents = {}, openIncoming = {}, openOutgoing = {};
 let archiveOpen = { events: false, incoming: false, outgoing: false };
 let currentUser = localStorage.getItem("tk_current_user") || "";
 
-// ── Auth (gemeinsamer Zugangscode) ─────────────────────────────
+// ── Auth (persönlicher Zugangscode je Person) ──────────────────
 window.addEventListener("load", () => {
-  setupUserSelect();
   if (localStorage.getItem("einladungen_unlocked") === "1") {
+    currentUser = localStorage.getItem("tk_current_user") || "";
     showApp();
     loadData();
   } else {
@@ -180,16 +200,21 @@ window.addEventListener("load", () => {
 function tryUnlock() {
   const input = document.getElementById("access-code-input");
   const code = (input.value || "").trim();
-  if (code !== ACCESS_CODE) {
+  const match = Object.entries(USER_CODES).find(([, c]) => c === code);
+  if (!match) {
     document.getElementById("login-error").textContent = "Falscher Zugangscode.";
     return;
   }
+  currentUser = match[0];
+  localStorage.setItem("tk_current_user", currentUser);
   localStorage.setItem("einladungen_unlocked", "1");
   showApp();
   loadData();
 }
 function lockApp() {
   localStorage.removeItem("einladungen_unlocked");
+  localStorage.removeItem("tk_current_user");
+  currentUser = "";
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");
   const input = document.getElementById("access-code-input");
@@ -278,7 +303,15 @@ function initials(name) { return (name||"").split(" ").filter(Boolean).map(w=>w[
 function avatar(name, size) {
   size = size || 20;
   const color = AVATAR_COLORS[name] || "#94A3B8";
-  return '<span class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-1 ring-black/5" style="width:'+size+'px;height:'+size+'px;background:'+color+';font-size:'+Math.round(size*0.4)+'px;" title="'+esc(name)+'">'+esc(initials(name))+'</span>';
+  const photo = AVATAR_PHOTOS[name];
+  const inner = photo
+    ? '<img src="'+photo.src+'" alt="'+esc(name)+'" class="h-full w-full object-cover" style="object-position:'+photo.pos+';transform:scale('+photo.zoom+');" />'
+    : esc(initials(name));
+  return '<span class="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white ring-1 ring-black/5" style="width:'+size+'px;height:'+size+'px;background:'+color+';font-size:'+Math.round(size*0.4)+'px;" title="'+esc(name)+'">'+inner+'</span>';
+}
+function avatarWithName(name) {
+  if (!name) return '';
+  return '<span class="inline-flex items-center gap-2">'+avatar(name,24)+'<span class="text-sm font-medium text-slate-700">'+esc(name)+'</span></span>';
 }
 function userSelectHtml(id, onchange, selected, placeholder) {
   let html = '<select id="'+id+'" onchange="'+onchange+'" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500">';
@@ -298,13 +331,26 @@ function dateBlock(dt) {
   return '<div class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center min-w-[52px]"><div class="text-lg font-extrabold leading-none text-slate-900">'+dt.day+'</div><div class="text-[10px] uppercase text-slate-400">'+esc(dt.month)+'</div></div>';
 }
 function toggleArchive(section) { archiveOpen[section] = !archiveOpen[section]; render(); }
-
-function setupUserSelect() {
-  const sel = document.getElementById("current-user-select");
-  sel.innerHTML = '<option value="">👤 Wer bist du?</option>' + ALL_USERS.map(u => '<option value="'+esc(u)+'"'+(currentUser===u?' selected':'')+'>'+esc(u)+'</option>').join("");
-  sel.value = currentUser;
+function addLog(record, text) {
+  if (!record.log) record.log = [];
+  record.log.push({ ts: Date.now(), user: currentUser || "Unbekannt", text });
 }
-function setCurrentUser(name) { currentUser = name; localStorage.setItem("tk_current_user", name); }
+function incomingDateBlock(dt, time, status) {
+  if (!dt.day) return '';
+  const c = STATUS_TILE_COLORS[status] || { box: "border-slate-200 bg-slate-50", text: "text-slate-900" };
+  let html = '<div class="shrink-0 rounded-lg border '+c.box+' px-2.5 py-1.5 text-center min-w-[58px]">';
+  html += '<div class="text-lg font-extrabold leading-none '+c.text+'">'+dt.day+'</div>';
+  html += '<div class="text-[10px] uppercase '+c.text+'">'+esc(dt.month)+'</div>';
+  if (time) html += '<div class="mt-0.5 text-[10px] font-bold '+c.text+'">'+esc(time)+'</div>';
+  html += '</div>';
+  return html;
+}
+
+function renderCurrentUserBadge() {
+  const el = document.getElementById("current-user-badge");
+  if (!el) return;
+  el.innerHTML = avatarWithName(currentUser);
+}
 
 function switchMainTab(tab) {
   activeMainTab = tab;
@@ -326,7 +372,7 @@ function switchTab(tab) {
 }
 
 function render() {
-  setupUserSelect();
+  renderCurrentUserBadge();
   switchMainTab(activeMainTab);
   switchTab(activeTab);
   renderEvents(); renderPersons(); renderIncoming(); renderOutgoing();
@@ -530,7 +576,11 @@ function renderIncoming() {
     html += '<div class="flex flex-wrap gap-4">';
     html += '<div class="flex-1 min-w-[200px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-einlader" placeholder="Wer hat eingeladen?" /></div>';
     html += '<div class="flex-1 min-w-[200px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-titel" placeholder="z.B. Eröffnungsfeier…" /></div>';
-    html += '<div class="w-44">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-datum" /></div>';
+    html += '</div>';
+    html += '<div class="mt-4 flex flex-wrap gap-4">';
+    html += '<div class="w-40">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-datum" /></div>';
+    html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-uhrzeit" /></div>';
+    html += '<div class="flex-1 min-w-[200px]">'+microLabel("Ort")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-incoming-ort" placeholder="z.B. Festsaal Caritas…" /></div>';
     html += '</div>';
     html += '<div class="mt-4 flex justify-end gap-2"><button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" onclick="cancelAddIncoming()">Abbrechen</button><button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="confirmAddIncoming()">Anfrage anlegen</button></div>';
     html += '</div>';
@@ -553,8 +603,8 @@ function renderIncomingList(list, isPastList) {
     let html = '<div class="mb-3 overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm '+(isPastList?'opacity-70 ':'')+'">';
     html += '<div class="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleIncoming(\''+r.id+'\')">';
     html += '<div class="flex items-center gap-3 min-w-0">';
-    html += dateBlock(dt);
-    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.titel||'(ohne Titel)')+'</div><div class="truncate text-xs text-slate-400">von '+esc(r.einlader||'–')+'</div></div>';
+    html += incomingDateBlock(dt, r.uhrzeit, r.status);
+    html += '<div class="min-w-0"><div class="truncate text-sm font-semibold text-slate-900">'+esc(r.titel||'(ohne Titel)')+'</div><div class="truncate text-xs text-slate-400">von '+esc(r.einlader||'–')+(r.ort?' · '+esc(r.ort):'')+'</div></div>';
     html += '</div>';
     html += '<div class="flex items-center gap-2 shrink-0">';
     html += badge(r.status, INCOMING_STATUS_LABELS);
@@ -566,7 +616,11 @@ function renderIncomingList(list, isPastList) {
     html += '<div class="flex flex-wrap gap-4">';
     html += '<div class="flex-1 min-w-[160px]">'+microLabel("Einlader")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.einlader||'')+'" onchange="setIncomingField(\''+r.id+'\',\'einlader\',this.value)" /></div>';
     html += '<div class="flex-1 min-w-[160px]">'+microLabel("Titel / Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.titel||'')+'" onchange="setIncomingField(\''+r.id+'\',\'titel\',this.value)" /></div>';
-    html += '<div class="w-44">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.datum||'')+'" onchange="setIncomingField(\''+r.id+'\',\'datum\',this.value)" /></div>';
+    html += '</div>';
+    html += '<div class="flex flex-wrap gap-4">';
+    html += '<div class="w-40">'+microLabel("Datum")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.datum||'')+'" onchange="setIncomingField(\''+r.id+'\',\'datum\',this.value)" /></div>';
+    html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.uhrzeit||'')+'" onchange="setIncomingField(\''+r.id+'\',\'uhrzeit\',this.value)" /></div>';
+    html += '<div class="flex-1 min-w-[160px]">'+microLabel("Ort")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ort||'')+'" onchange="setIncomingField(\''+r.id+'\',\'ort\',this.value)" placeholder="z.B. Festsaal Caritas…" /></div>';
     html += '</div>';
 
     html += '<div>'+microLabel("Status")+'<select class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer outline-none '+(SELECT_COLORS[r.status]||"border-slate-300 bg-slate-50 text-slate-600")+'" onchange="setIncomingField(\''+r.id+'\',\'status\',this.value)">';
@@ -585,6 +639,30 @@ function renderIncomingList(list, isPastList) {
     html += '</div>';
 
     html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+
+    html += '<div>'+microLabel("Einladung (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
+    if (r.einladungUrl) {
+      html += '<a href="'+esc(r.einladungUrl)+'" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">📎 '+esc(r.einladungName||'Einladung ansehen')+'</a>';
+      html += '<button type="button" class="text-xs text-slate-400 hover:text-red-600" onclick="removeIncomingFile(\''+r.id+'\')">entfernen</button>';
+    } else {
+      html += '<input type="file" id="file-'+r.id+'" accept=".pdf,.jpg,.jpeg,.png" class="text-xs text-slate-600" onchange="uploadIncomingFile(\''+r.id+'\', this)" />';
+    }
+    html += '<span id="upload-status-'+r.id+'" class="text-xs text-slate-400"></span>';
+    html += '</div></div>';
+
+    html += '<div>'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
+    const logEntries = [...(r.log||[])].reverse();
+    if (!logEntries.length) {
+      html += '<div class="text-xs text-slate-300">Noch keine Einträge.</div>';
+    } else {
+      logEntries.forEach(entry => {
+        const d = new Date(entry.ts);
+        const ts = d.toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit",year:"2-digit"}) + " " + d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+        html += '<div class="flex items-start gap-2 text-xs"><span class="shrink-0 font-mono text-slate-400">'+ts+'</span>'+avatar(entry.user,14)+'<span class="text-slate-600">'+esc(entry.text)+'</span></div>';
+      });
+    }
+    html += '</div></div>';
+
     html += '</div></div>';
     return html;
   }).join("");
@@ -596,9 +674,13 @@ function confirmAddIncoming() {
   const einlader=document.getElementById("new-incoming-einlader").value.trim();
   const titel=document.getElementById("new-incoming-titel").value.trim();
   const datum=document.getElementById("new-incoming-datum").value;
+  const uhrzeit=document.getElementById("new-incoming-uhrzeit").value;
+  const ort=document.getElementById("new-incoming-ort").value.trim();
   if(!titel && !einlader) return;
   const id=Date.now().toString();
-  data.incoming.push({ id, einlader, titel, datum, status:"offen", direktorium:[], bearbeiter:currentUser||"", note:"" });
+  const r = { id, einlader, titel, datum, uhrzeit, ort, status:"offen", direktorium:[], bearbeiter:currentUser||"", note:"", einladungUrl:"", einladungName:"", log:[] };
+  addLog(r, "Anfrage angelegt");
+  data.incoming.push(r);
   openIncoming[id]=true; addingIncoming=false; render(); scheduleSave();
 }
 function deleteIncoming(id) {
@@ -608,13 +690,49 @@ function deleteIncoming(id) {
 function toggleIncoming(id) { openIncoming[id]=!openIncoming[id]; renderIncoming(); }
 function setIncomingField(id, key, value) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
+  if (key === "status" && r.status !== value) {
+    addLog(r, "Status geändert: "+(INCOMING_STATUS_LABELS[r.status]||r.status)+" → "+(INCOMING_STATUS_LABELS[value]||value));
+  }
+  if (key === "bearbeiter" && r.bearbeiter !== value && value) {
+    addLog(r, "Bearbeiter gesetzt: "+value);
+  }
   r[key]=value; scheduleSave(); renderIncoming();
 }
 function toggleIncomingDirektorium(id, name) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
   if(!r.direktorium) r.direktorium=[];
-  if(r.direktorium.includes(name)) r.direktorium=r.direktorium.filter(n=>n!==name);
-  else r.direktorium.push(name);
+  if(r.direktorium.includes(name)) { r.direktorium=r.direktorium.filter(n=>n!==name); addLog(r, name+" entfernt"); }
+  else { r.direktorium.push(name); addLog(r, name+" hinzugefügt"); }
+  scheduleSave(); renderIncoming();
+}
+function uploadIncomingFile(id, inputEl) {
+  const file = inputEl.files[0]; if (!file) return;
+  const statusEl = document.getElementById("upload-status-"+id);
+  if (statusEl) statusEl.textContent = "Lade hoch…";
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const base64 = reader.result.split(",")[1];
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Write-Secret": WRITE_SECRET },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, dataBase64: base64 })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { url } = await res.json();
+      const r = data.incoming.find(x=>x.id===id);
+      if (r) { r.einladungUrl = url; r.einladungName = file.name; addLog(r, "Einladung hochgeladen: "+file.name); }
+      scheduleSave(); renderIncoming();
+    } catch(e) {
+      if (statusEl) statusEl.textContent = "Upload fehlgeschlagen.";
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function removeIncomingFile(id) {
+  const r = data.incoming.find(x=>x.id===id); if (!r) return;
+  addLog(r, "Einladung entfernt: "+(r.einladungName||''));
+  r.einladungUrl = ""; r.einladungName = "";
   scheduleSave(); renderIncoming();
 }
 

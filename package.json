@@ -1,0 +1,7 @@
+{
+  "name": "projektdashboard",
+  "private": true,
+  "dependencies": {
+    "@vercel/blob": "latest"
+  }
+}
