@@ -42,6 +42,7 @@
         <button id="tab-main-incoming" onclick="switchMainTab('incoming')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📥 Eingehend</button>
         <button id="tab-main-outgoing" onclick="switchMainTab('outgoing')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📤 Ausgehend</button>
         <button id="tab-main-archiv" onclick="switchMainTab('archiv')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📦 Archiv</button>
+        <button id="tab-main-kalender" onclick="switchMainTab('kalender')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📅 Kalender</button>
       </nav>
       <div class="flex items-center gap-2.5 ml-auto">
         <div id="current-user-badge" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1"></div>
@@ -69,6 +70,7 @@
     <div id="section-incoming" class="hidden"></div>
     <div id="section-outgoing" class="hidden"></div>
     <div id="section-archiv" class="hidden"></div>
+    <div id="section-kalender" class="hidden"></div>
   </div>
 </div>
 
@@ -187,6 +189,8 @@ let activeMainTab = "ehrengaeste", activeTab = "events";
 let addingEvent = false, addingIncoming = false, addingOutgoing = false;
 let openEvents = {}, openIncoming = {}, openOutgoing = {};
 let personMaintenanceOpen = false;
+let calendarYear = new Date().getFullYear();
+let calendarMonthIdx = new Date().getMonth();
 let currentUser = localStorage.getItem("tk_current_user") || "";
 
 // ── Auth (persönlicher Zugangscode je Person) ──────────────────
@@ -394,7 +398,7 @@ function renderCurrentUserBadge() {
 
 function switchMainTab(tab) {
   activeMainTab = tab;
-  ["ehrengaeste","incoming","outgoing","archiv"].forEach(t => {
+  ["ehrengaeste","incoming","outgoing","archiv","kalender"].forEach(t => {
     const btn = document.getElementById("tab-main-"+t);
     btn.className = "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors " + (t===tab ? "bg-rose-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900");
     document.getElementById("section-"+t).classList.toggle("hidden", t!==tab);
@@ -415,7 +419,7 @@ function render() {
   renderCurrentUserBadge();
   switchMainTab(activeMainTab);
   switchTab(activeTab);
-  renderEvents(); renderPersons(); renderIncoming(); renderOutgoing(); renderArchiv();
+  renderEvents(); renderPersons(); renderIncoming(); renderOutgoing(); renderArchiv(); renderKalender();
 }
 
 // ══ EHRENGÄSTE ══════════════════════════════════════════════
@@ -457,7 +461,7 @@ function eventCardHtml(ev, opts) {
   const isOpen = openEvents[ev.id];
   const dt = fmtDate(ev.date);
 
-  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  let html = '<div id="event-card-'+ev.id+'" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
   html += '<div class="p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleEvent(\''+ev.id+'\')">';
   html += '<div class="flex items-center justify-between gap-2">';
   html += '<div class="flex items-center gap-2.5 min-w-0">';
@@ -687,7 +691,7 @@ function incomingCardHtml(r, opts) {
     avatarsHtml = '<span class="flex -space-x-1.5 mr-0.5">' + r.direktorium.map(n=>avatar(n,20)).join('') + '</span>';
   }
 
-  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  let html = '<div id="incoming-card-'+r.id+'" class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
   html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleIncoming(\''+r.id+'\')">';
   html += '<div class="flex items-center gap-2.5 min-w-0">';
   html += incomingDateBlock(dt, r.uhrzeit, r.status);
@@ -871,7 +875,7 @@ function outgoingCardHtml(r, opts) {
   const prio = r.prioritaet || "mittel";
   const borderL = PRIORITY_BORDER_L[prio] || "border-l-slate-300";
 
-  let html = '<div class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
+  let html = '<div id="outgoing-card-'+r.id+'" class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
   html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleOutgoing(\''+r.id+'\')">';
   html += '<div class="flex items-center gap-2.5 min-w-0">';
   html += dateBlock(dt, primary.uhrzeit);
@@ -1045,6 +1049,120 @@ function renderArchiv() {
   });
   html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+cardsHtml+'</div>';
   el.innerHTML = html;
+}
+
+// ══ KALENDER (Gesamtübersicht) ═══════════════════════════════
+function ymd(y, m, d) {
+  const dt = new Date(y, m, d);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth()+1).padStart(2,'0');
+  const dd = String(dt.getDate()).padStart(2,'0');
+  return yy+'-'+mm+'-'+dd;
+}
+function calPrevMonth() { calendarMonthIdx--; if (calendarMonthIdx<0) { calendarMonthIdx=11; calendarYear--; } renderKalender(); }
+function calNextMonth() { calendarMonthIdx++; if (calendarMonthIdx>11) { calendarMonthIdx=0; calendarYear++; } renderKalender(); }
+function calToday() { const d=new Date(); calendarYear=d.getFullYear(); calendarMonthIdx=d.getMonth(); renderKalender(); }
+
+const CAL_KIND_COLORS = {
+  event:    "border-rose-200 bg-rose-50 text-rose-700",
+  incoming: "border-sky-200 bg-sky-50 text-sky-700",
+  outgoing: "border-violet-200 bg-violet-50 text-violet-700",
+};
+
+function renderKalender() {
+  const el = document.getElementById("section-kalender");
+  if (!el) return;
+  const monthNames = ["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+
+  let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Kalender</h2>';
+  html += '<p class="mb-5 text-sm text-slate-500">Alle Termine aus Ehrengäste, Eingehend und Ausgehend auf einen Blick.</p>';
+  html += '<div class="mb-4 flex items-center justify-between">';
+  html += '<div class="flex items-center gap-3">';
+  html += '<div class="flex items-center gap-1">';
+  html += '<button class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50" onclick="calPrevMonth()">←</button>';
+  html += '<button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50" onclick="calToday()">Heute</button>';
+  html += '<button class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50" onclick="calNextMonth()">→</button>';
+  html += '</div>';
+  html += '<div class="text-base font-semibold text-slate-900">'+monthNames[calendarMonthIdx]+' '+calendarYear+'</div>';
+  html += '</div>';
+  html += '<div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-500">';
+  html += '<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-400"></span>Ehrengäste</span>';
+  html += '<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-sky-400"></span>Eingehend</span>';
+  html += '<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-violet-400"></span>Ausgehend</span>';
+  html += '</div>';
+  html += '</div>';
+
+  const itemsByDate = {};
+  function addItem(dateStr, item) {
+    if (!dateStr) return;
+    if (!itemsByDate[dateStr]) itemsByDate[dateStr] = [];
+    itemsByDate[dateStr].push(item);
+  }
+  data.events.forEach(ev => addItem(ev.date, { kind:'event', id: ev.id, title: ev.title }));
+  data.incoming.forEach(r => addItem(r.datum, { kind:'incoming', id: r.id, title: r.titel || '(ohne Titel)' }));
+  data.outgoing.forEach(r => (r.termine||[]).forEach(t => addItem(t.datum, { kind:'outgoing', id: r.id, title: r.anlass || '(ohne Anlass)' })));
+
+  let startWeekday = new Date(calendarYear, calendarMonthIdx, 1).getDay();
+  startWeekday = (startWeekday + 6) % 7;
+  const daysInMonth = new Date(calendarYear, calendarMonthIdx+1, 0).getDate();
+  const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+  const todayStr = ymd(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+
+  html += '<div class="overflow-x-auto">';
+  html += '<div class="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 min-w-[640px]">';
+  ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach(w => {
+    html += '<div class="bg-slate-50 px-2 py-1.5 text-center text-[11px] font-semibold text-slate-500">'+w+'</div>';
+  });
+  for (let i = 0; i < totalCells; i++) {
+    const cellDate = new Date(calendarYear, calendarMonthIdx, i - startWeekday + 1);
+    const dateStr = ymd(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate());
+    const inMonth = cellDate.getMonth() === calendarMonthIdx;
+    const isToday = dateStr === todayStr;
+    const items = itemsByDate[dateStr] || [];
+    html += '<div class="min-h-[88px] bg-white p-1.5'+(inMonth?'':' bg-slate-50/60')+'">';
+    html += '<div class="mb-1 flex justify-end">';
+    if (isToday) html += '<span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white">'+cellDate.getDate()+'</span>';
+    else html += '<span class="text-[11px] font-medium '+(inMonth?'text-slate-500':'text-slate-300')+'">'+cellDate.getDate()+'</span>';
+    html += '</div>';
+    html += '<div class="space-y-0.5">';
+    items.slice(0,4).forEach(it => {
+      html += '<button type="button" class="block w-full truncate rounded border px-1 py-0.5 text-left text-[10px] font-medium '+(CAL_KIND_COLORS[it.kind]||'border-slate-200 bg-slate-50 text-slate-600')+'" onclick="openFromCalendar(\''+it.kind+'\',\''+it.id+'\')" title="'+esc(it.title)+'">'+esc(it.title)+'</button>';
+    });
+    if (items.length > 4) html += '<div class="text-[9px] text-slate-400">+'+(items.length-4)+' weitere</div>';
+    html += '</div></div>';
+  }
+  html += '</div></div>';
+  el.innerHTML = html;
+}
+
+function openFromCalendar(kind, id) {
+  let isItemPast = false, cardIdPrefix = '';
+  if (kind === 'event') {
+    const ev = data.events.find(e=>e.id===id); if (!ev) return;
+    isItemPast = isPast(ev.date);
+    openEvents[id] = true;
+    cardIdPrefix = 'event-card-';
+    if (!isItemPast) { switchMainTab('ehrengaeste'); switchTab('events'); renderEvents(); }
+  } else if (kind === 'incoming') {
+    const r = data.incoming.find(x=>x.id===id); if (!r) return;
+    isItemPast = isPast(r.datum);
+    openIncoming[id] = true;
+    cardIdPrefix = 'incoming-card-';
+    if (!isItemPast) { switchMainTab('incoming'); renderIncoming(); }
+  } else if (kind === 'outgoing') {
+    const r = data.outgoing.find(x=>x.id===id); if (!r) return;
+    isItemPast = outgoingIsPast(r);
+    openOutgoing[id] = true;
+    cardIdPrefix = 'outgoing-card-';
+    if (!isItemPast) { switchMainTab('outgoing'); renderOutgoing(); }
+  } else {
+    return;
+  }
+  if (isItemPast) { switchMainTab('archiv'); renderArchiv(); }
+  setTimeout(() => {
+    const target = document.getElementById(cardIdPrefix+id);
+    if (target) target.scrollIntoView({ behavior:'smooth', block:'center' });
+  }, 50);
 }
 </script>
 </body>
