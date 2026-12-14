@@ -251,6 +251,11 @@ async function loadData() {
     if (!data.persons) data.persons = [...PREDEFINED, ...data.customPersons];
     if (!data.incoming) data.incoming = [];
     if (!data.outgoing) data.outgoing = [];
+    data.outgoing.forEach(r => {
+      if (!r.termine) {
+        r.termine = (r.termin || r.uhrzeit) ? [{ datum: r.termin||'', uhrzeit: r.uhrzeit||'' }] : [{ datum:'', uhrzeit:'' }];
+      }
+    });
     setSyncState("ok", "Geladen");
     render();
   } catch(e) {
@@ -337,14 +342,27 @@ function emptyState(text) { return '<div class="rounded-2xl border border-dashed
 function yearHeader(year) {
   return '<div class="col-span-full mt-4 text-xs font-bold uppercase tracking-wider text-slate-400 first:mt-0">'+(year || 'Ohne Termin')+'</div>';
 }
-function groupByYearHtml(list, dateField, cardFn) {
+function groupByYearHtml(list, dateFieldOrFn, cardFn) {
+  const getDate = typeof dateFieldOrFn === 'function' ? dateFieldOrFn : (item => item[dateFieldOrFn]);
   let html = ''; let lastYear;
   list.forEach(item => {
-    const y = item[dateField] ? new Date(item[dateField]).getFullYear() : null;
+    const d = getDate(item);
+    const y = d ? new Date(d).getFullYear() : null;
     if (y !== lastYear) { html += yearHeader(y); lastYear = y; }
     html += cardFn(item);
   });
   return html;
+}
+
+function outgoingDates(r) { return (r.termine||[]).map(t=>t.datum).filter(Boolean); }
+function outgoingSortDate(r) { const d = outgoingDates(r).slice().sort(); return d[0] || null; }
+function outgoingIsPast(r) { const d = outgoingDates(r); if (!d.length) return false; return d.every(isPast); }
+function outgoingPrimaryTermin(r) {
+  const termine = (r.termine||[]).filter(t=>t.datum);
+  const upcoming = termine.filter(t=>!isPast(t.datum)).sort((a,b)=>new Date(a.datum)-new Date(b.datum));
+  if (upcoming.length) return upcoming[0];
+  const past = [...termine].sort((a,b)=>new Date(b.datum)-new Date(a.datum));
+  return past[0] || { datum:'', uhrzeit:'' };
 }
 function dateBlock(dt, time) {
   if (!dt.day) return '';
@@ -811,7 +829,11 @@ function removeIncomingFile(id) {
 // ══ TERMINANFRAGEN AUSGEHEND ════════════════════════════════
 function renderOutgoing() {
   const el = document.getElementById("section-outgoing");
-  const current = [...data.outgoing].filter(r => !isPast(r.termin)).sort(dateAsc('termin'));
+  const current = [...data.outgoing].filter(r => !outgoingIsPast(r)).sort((a,b) => {
+    const x=outgoingSortDate(a), y=outgoingSortDate(b);
+    if (x&&y) return new Date(x)-new Date(y);
+    if (x) return -1; if (y) return 1; return 0;
+  });
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Terminanfragen ausgehend</h2>';
   html += '<p class="mb-5 text-sm text-slate-500">Anfragen des Direktoriums bzw. einzelner Direktor*innen nach außen, einen Termin bei jemandem zu bekommen.</p>';
@@ -823,7 +845,7 @@ function renderOutgoing() {
     html += '<div class="flex-1 min-w-[200px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-anlass" placeholder="Worum geht es?" /></div>';
     html += '</div>';
     html += '<div class="mt-4 flex flex-wrap gap-4">';
-    html += '<div class="w-40">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-termin" /></div>';
+    html += '<div class="w-40">'+microLabel("Terminvorschlag")+'<input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-termin" /></div>';
     html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" id="new-outgoing-uhrzeit" /></div>';
     html += '</div>';
     html += '<div class="mt-4 flex justify-end gap-2"><button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" onclick="cancelAddOutgoing()">Abbrechen</button><button class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700" onclick="confirmAddOutgoing()">Anfrage anlegen</button></div>';
@@ -836,25 +858,29 @@ function renderOutgoing() {
 
 function renderOutgoingList(list) {
   if (!list.length) return emptyState("Noch keine Anfragen erfasst.");
-  return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + groupByYearHtml(list, 'termin', r => outgoingCardHtml(r, {})) + '</div>';
+  return '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + groupByYearHtml(list, r => outgoingSortDate(r), r => outgoingCardHtml(r, {})) + '</div>';
 }
 
 function outgoingCardHtml(r, opts) {
   opts = opts || {};
   const isOpen = openOutgoing[r.id];
-  const dt = fmtDate(r.termin);
+  const termine = (r.termine && r.termine.length) ? r.termine : [{ datum:'', uhrzeit:'' }];
+  const primary = outgoingPrimaryTermin(r);
+  const dt = fmtDate(primary.datum);
+  const extra = Math.max(0, outgoingDates(r).length - (primary.datum ? 1 : 0));
   const prio = r.prioritaet || "mittel";
   const borderL = PRIORITY_BORDER_L[prio] || "border-l-slate-300";
 
   let html = '<div class="overflow-hidden rounded-xl border border-slate-200 '+borderL+' border-l-4 bg-white shadow-sm'+(opts.muted?' opacity-70':'')+'">';
   html += '<div class="flex items-center justify-between gap-2 p-3 cursor-pointer hover:bg-slate-50/60 transition-colors" onclick="toggleOutgoing(\''+r.id+'\')">';
   html += '<div class="flex items-center gap-2.5 min-w-0">';
-  html += dateBlock(dt, r.uhrzeit);
+  html += dateBlock(dt, primary.uhrzeit);
   html += '<div class="min-w-0">';
   if (opts.showCategory) html += '<div class="text-[9px] font-bold uppercase tracking-wide text-slate-400">📤 Ausgehend</div>';
   html += '<div class="truncate text-sm font-semibold text-slate-900">'+esc(r.anlass||'(ohne Anlass)')+'</div><div class="truncate text-[11px] text-slate-400">bei '+esc(r.ziel||'–')+'</div>';
   html += '</div></div>';
   html += '<div class="flex items-center gap-1.5 shrink-0">';
+  if (extra > 0) html += '<span class="hidden sm:inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500" title="weitere Terminvorschläge">+'+extra+'</span>';
   html += '<span class="hidden sm:inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold '+(PRIORITY_BADGE[prio]||"bg-slate-100 text-slate-600")+'">'+esc(PRIORITY_LABELS[prio]||prio)+'</span>';
   html += badge(r.status, OUTGOING_STATUS_LABELS);
   html += '<button onclick="event.stopPropagation();deleteOutgoing(\''+r.id+'\')" class="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 text-xs" title="Löschen">🗑️</button>';
@@ -866,9 +892,16 @@ function outgoingCardHtml(r, opts) {
   html += '<div class="flex-1 min-w-[160px]">'+microLabel("Zielperson / Organisation")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.ziel||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'ziel\',this.value)" /></div>';
   html += '<div class="flex-1 min-w-[160px]">'+microLabel("Anlass")+'<input class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.anlass||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'anlass\',this.value)" /></div>';
   html += '</div>';
-  html += '<div class="flex flex-wrap gap-4">';
-  html += '<div class="w-40">'+microLabel("Terminwunsch")+'<input type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.termin||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'termin\',this.value)" /></div>';
-  html += '<div class="w-32">'+microLabel("Uhrzeit")+'<input type="time" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(r.uhrzeit||'')+'" onchange="setOutgoingField(\''+r.id+'\',\'uhrzeit\',this.value)" /></div>';
+  html += '<div>'+microLabel("Terminvorschläge")+'<div class="space-y-2">';
+  termine.forEach((t,i) => {
+    html += '<div class="flex flex-wrap items-center gap-2">';
+    html += '<input type="date" class="w-40 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(t.datum||'')+'" onchange="setOutgoingTerminField(\''+r.id+'\','+i+',\'datum\',this.value)" />';
+    html += '<input type="time" class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500" value="'+esc(t.uhrzeit||'')+'" onchange="setOutgoingTerminField(\''+r.id+'\','+i+',\'uhrzeit\',this.value)" />';
+    if (termine.length > 1) html += '<button type="button" class="text-slate-300 hover:text-red-600" onclick="removeOutgoingTermin(\''+r.id+'\','+i+')" title="Entfernen">✕</button>';
+    html += '</div>';
+  });
+  html += '</div>';
+  html += '<button type="button" class="mt-2 text-xs font-medium text-rose-600 hover:text-rose-700" onclick="addOutgoingTermin(\''+r.id+'\')">+ Weiteren Termin vorschlagen</button>';
   html += '</div>';
 
   html += '<div class="flex flex-wrap gap-6">';
@@ -925,7 +958,7 @@ function confirmAddOutgoing() {
   const uhrzeit=document.getElementById("new-outgoing-uhrzeit").value;
   if(!ziel && !anlass) return;
   const id=Date.now().toString();
-  const r = { id, ziel, anlass, termin, uhrzeit, status:"offen", mussDabei:[], kannDabei:[], prioritaet:"mittel", bearbeiter:currentUser||"", note:"", log:[] };
+  const r = { id, ziel, anlass, termine:[{datum:termin, uhrzeit:uhrzeit}], status:"offen", mussDabei:[], kannDabei:[], prioritaet:"mittel", bearbeiter:currentUser||"", note:"", log:[] };
   addLog(r, "Anfrage angelegt");
   data.outgoing.push(r);
   openOutgoing[id]=true; addingOutgoing=false; render(); scheduleSave();
@@ -944,6 +977,23 @@ function setOutgoingField(id, key, value) {
     addLog(r, "Anfrage gestellt von: "+value);
   }
   r[key]=value; scheduleSave(); renderOutgoing(); renderArchiv();
+}
+function setOutgoingTerminField(id, index, key, value) {
+  const r=data.outgoing.find(x=>x.id===id); if(!r||!r.termine||!r.termine[index]) return;
+  r.termine[index][key]=value; scheduleSave(); renderOutgoing(); renderArchiv();
+}
+function addOutgoingTermin(id) {
+  const r=data.outgoing.find(x=>x.id===id); if(!r) return;
+  if(!r.termine) r.termine=[];
+  r.termine.push({ datum:'', uhrzeit:'' });
+  addLog(r, "Weiterer Terminvorschlag hinzugefügt");
+  scheduleSave(); renderOutgoing(); renderArchiv();
+}
+function removeOutgoingTermin(id, index) {
+  const r=data.outgoing.find(x=>x.id===id); if(!r||!r.termine||r.termine.length<=1) return;
+  r.termine.splice(index,1);
+  addLog(r, "Terminvorschlag entfernt");
+  scheduleSave(); renderOutgoing(); renderArchiv();
 }
 function toggleOutgoingDirektorium(id, name, list) {
   const r=data.outgoing.find(x=>x.id===id); if(!r) return;
@@ -971,7 +1021,7 @@ function renderArchiv() {
   if (!el) return;
   const pastEvents = data.events.filter(e => isPast(e.date));
   const pastIncoming = data.incoming.filter(r => isPast(r.datum));
-  const pastOutgoing = data.outgoing.filter(r => isPast(r.termin));
+  const pastOutgoing = data.outgoing.filter(r => outgoingIsPast(r));
   const total = pastEvents.length + pastIncoming.length + pastOutgoing.length;
 
   let html = '<h2 class="mb-1 text-lg font-semibold text-slate-900">Archiv</h2>';
@@ -981,7 +1031,7 @@ function renderArchiv() {
   const tagged = [
     ...pastEvents.map(e => ({ date: e.date, html: eventCardHtml(e, { muted:true, showCategory:true }) })),
     ...pastIncoming.map(r => ({ date: r.datum, html: incomingCardHtml(r, { muted:true, showCategory:true }) })),
-    ...pastOutgoing.map(r => ({ date: r.termin, html: outgoingCardHtml(r, { muted:true, showCategory:true }) })),
+    ...pastOutgoing.map(r => ({ date: outgoingSortDate(r), html: outgoingCardHtml(r, { muted:true, showCategory:true }) })),
   ].sort((a,b) => {
     if (a.date && b.date) return new Date(b.date) - new Date(a.date);
     if (a.date) return -1; if (b.date) return 1; return 0;
