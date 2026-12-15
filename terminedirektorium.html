@@ -733,7 +733,7 @@ function incomingCardHtml(r, opts) {
   });
   html += '</div></div>';
 
-  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setIncomingNote(\''+r.id+'\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
 
   html += '<div>'+microLabel("Einladung (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
   if (r.einladungUrl) {
@@ -791,6 +791,10 @@ function setIncomingField(id, key, value) {
     addLog(r, "Delegiert an: "+value);
   }
   r[key]=value; scheduleSave(); renderIncoming(); renderArchiv();
+}
+function setIncomingNote(id, value) {
+  const r=data.incoming.find(x=>x.id===id); if(!r) return;
+  r.note=value; scheduleSave();
 }
 function toggleIncomingDirektorium(id, name) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
@@ -934,7 +938,7 @@ function outgoingCardHtml(r, opts) {
 
   html += '<div>'+microLabel("Anfrage gestellt von")+userSelectHtml('be-out-'+r.id, "setOutgoingField('"+r.id+"','bearbeiter',this.value)", r.bearbeiter)+'</div>';
 
-  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingField(\''+r.id+'\',\'note\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
+  html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingNote(\''+r.id+'\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
 
   html += '<div>'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
   const outLog = [...(r.log||[])].reverse();
@@ -981,6 +985,10 @@ function setOutgoingField(id, key, value) {
     addLog(r, "Anfrage gestellt von: "+value);
   }
   r[key]=value; scheduleSave(); renderOutgoing(); renderArchiv();
+}
+function setOutgoingNote(id, value) {
+  const r=data.outgoing.find(x=>x.id===id); if(!r) return;
+  r.note=value; scheduleSave();
 }
 function setOutgoingTerminField(id, index, key, value) {
   const r=data.outgoing.find(x=>x.id===id); if(!r||!r.termine||!r.termine[index]) return;
