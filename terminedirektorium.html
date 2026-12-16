@@ -503,6 +503,17 @@ function eventCardHtml(ev, opts) {
     html += '<div class="text-sm text-slate-400">Noch keine Gäste eingeladen.</div>';
   }
   html += '<div class="mt-4">'+microLabel("Notizen zum Event")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" id="note-'+ev.id+'" oninput="autoGrow(this);saveNote(\''+ev.id+'\',this.value)" placeholder="Weitere Infos zum Event…">'+esc(ev.note||'')+'</textarea></div>';
+
+  html += '<div class="mt-4">'+microLabel("Anhang (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
+  if (ev.anhangUrl) {
+    html += '<a href="'+esc(ev.anhangUrl)+'" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">📎 '+esc(ev.anhangName||'Anhang ansehen')+'</a>';
+    html += '<button type="button" class="text-xs text-slate-400 hover:text-red-600" onclick="removeEventFile(\''+ev.id+'\')">entfernen</button>';
+  } else {
+    html += '<input type="file" id="file-event-'+ev.id+'" accept=".pdf,.jpg,.jpeg,.png" class="text-xs text-slate-600" onchange="uploadEventFile(\''+ev.id+'\', this)" />';
+  }
+  html += '<span id="upload-status-event-'+ev.id+'" class="text-xs text-slate-400"></span>';
+  html += '</div></div>';
+
   html += '<div class="mt-4">'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
   const evLog = [...(ev.log||[])].reverse();
   if (!evLog.length) {
@@ -587,7 +598,7 @@ function confirmAddEvent() {
   const date=document.getElementById("new-event-date").value;
   if(!title) return;
   const id=Date.now().toString();
-  const ev = { id, title, date, guests:[], note:"", log:[] };
+  const ev = { id, title, date, guests:[], note:"", anhangUrl:"", anhangName:"", log:[] };
   addLog(ev, "Event angelegt");
   data.events.push(ev);
   openEvents[id]=true; addingEvent=false; render(); scheduleSave();
@@ -625,6 +636,36 @@ function setGuestNote(eventId, gi, note) {
 }
 function saveNote(eventId, value) {
   const ev=data.events.find(e=>e.id===eventId); if(ev){ ev.note=value; scheduleSave(); }
+}
+function uploadEventFile(id, inputEl) {
+  const file = inputEl.files[0]; if (!file) return;
+  const statusEl = document.getElementById("upload-status-event-"+id);
+  if (statusEl) statusEl.textContent = "Lade hoch…";
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const base64 = reader.result.split(",")[1];
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Write-Secret": WRITE_SECRET },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, dataBase64: base64 })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { url } = await res.json();
+      const ev = data.events.find(e=>e.id===id);
+      if (ev) { ev.anhangUrl = url; ev.anhangName = file.name; addLog(ev, "Anhang hochgeladen: "+file.name); }
+      scheduleSave(); renderEvents(); renderArchiv();
+    } catch(e) {
+      if (statusEl) statusEl.textContent = "Upload fehlgeschlagen.";
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function removeEventFile(id) {
+  const ev = data.events.find(e=>e.id===id); if (!ev) return;
+  addLog(ev, "Anhang entfernt: "+(ev.anhangName||''));
+  ev.anhangUrl = ""; ev.anhangName = "";
+  scheduleSave(); renderEvents(); renderArchiv();
 }
 function togglePersonMaintenance() { personMaintenanceOpen=!personMaintenanceOpen; renderPersons(); }
 function addPerson() {
