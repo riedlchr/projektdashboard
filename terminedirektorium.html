@@ -981,6 +981,16 @@ function outgoingCardHtml(r, opts) {
 
   html += '<div>'+microLabel("Notizen")+'<textarea class="w-full resize-none overflow-hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-slate-400 focus:outline-none" oninput="autoGrow(this);setOutgoingNote(\''+r.id+'\',this.value)" placeholder="Weitere Infos…">'+esc(r.note||'')+'</textarea></div>';
 
+  html += '<div>'+microLabel("Anhang (Upload)")+'<div class="flex flex-wrap items-center gap-2">';
+  if (r.anhangUrl) {
+    html += '<a href="'+esc(r.anhangUrl)+'" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">📎 '+esc(r.anhangName||'Anhang ansehen')+'</a>';
+    html += '<button type="button" class="text-xs text-slate-400 hover:text-red-600" onclick="removeOutgoingFile(\''+r.id+'\')">entfernen</button>';
+  } else {
+    html += '<input type="file" id="file-outgoing-'+r.id+'" accept=".pdf,.jpg,.jpeg,.png" class="text-xs text-slate-600" onchange="uploadOutgoingFile(\''+r.id+'\', this)" />';
+  }
+  html += '<span id="upload-status-outgoing-'+r.id+'" class="text-xs text-slate-400"></span>';
+  html += '</div></div>';
+
   html += '<div>'+microLabel("Logbuch")+'<div class="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">';
   const outLog = [...(r.log||[])].reverse();
   if (!outLog.length) {
@@ -1007,7 +1017,7 @@ function confirmAddOutgoing() {
   const uhrzeit=document.getElementById("new-outgoing-uhrzeit").value;
   if(!ziel && !anlass) return;
   const id=Date.now().toString();
-  const r = { id, ziel, anlass, termine:[{datum:termin, uhrzeit:uhrzeit}], status:"offen", mussDabei:[], kannDabei:[], prioritaet:"mittel", bearbeiter:currentUser||"", note:"", log:[] };
+  const r = { id, ziel, anlass, termine:[{datum:termin, uhrzeit:uhrzeit}], status:"offen", mussDabei:[], kannDabei:[], prioritaet:"mittel", bearbeiter:currentUser||"", note:"", anhangUrl:"", anhangName:"", log:[] };
   addLog(r, "Anfrage angelegt");
   data.outgoing.push(r);
   openOutgoing[id]=true; addingOutgoing=false; render(); scheduleSave();
@@ -1065,6 +1075,36 @@ function toggleOutgoingDirektorium(id, name, list) {
     if (oIdx>=0) other.splice(oIdx,1);
     addLog(r, name+" zu \""+label+"\" hinzugefügt");
   }
+  scheduleSave(); renderOutgoing(); renderArchiv();
+}
+function uploadOutgoingFile(id, inputEl) {
+  const file = inputEl.files[0]; if (!file) return;
+  const statusEl = document.getElementById("upload-status-outgoing-"+id);
+  if (statusEl) statusEl.textContent = "Lade hoch…";
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const base64 = reader.result.split(",")[1];
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Write-Secret": WRITE_SECRET },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, dataBase64: base64 })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { url } = await res.json();
+      const r = data.outgoing.find(x=>x.id===id);
+      if (r) { r.anhangUrl = url; r.anhangName = file.name; addLog(r, "Anhang hochgeladen: "+file.name); }
+      scheduleSave(); renderOutgoing(); renderArchiv();
+    } catch(e) {
+      if (statusEl) statusEl.textContent = "Upload fehlgeschlagen.";
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function removeOutgoingFile(id) {
+  const r = data.outgoing.find(x=>x.id===id); if (!r) return;
+  addLog(r, "Anhang entfernt: "+(r.anhangName||''));
+  r.anhangUrl = ""; r.anhangName = "";
   scheduleSave(); renderOutgoing(); renderArchiv();
 }
 
