@@ -34,9 +34,9 @@
 <div id="app" class="hidden">
   <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur-sm">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5">
-      <div class="flex items-center mr-2 whitespace-nowrap">
+      <button type="button" onclick="switchMainTab('ehrengaeste')" class="flex items-center mr-2 whitespace-nowrap" title="Zur Startseite">
         <img src="logo-termine.png" alt="Caritas Termine Direktorium" class="h-8 w-auto" />
-      </div>
+      </button>
       <nav class="flex flex-wrap items-center gap-1">
         <button id="tab-main-ehrengaeste" onclick="switchMainTab('ehrengaeste')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">🎖️ Ehrengäste</button>
         <button id="tab-main-incoming" onclick="switchMainTab('incoming')" class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors">📥 Eingehend</button>
@@ -130,6 +130,7 @@ const AVATAR_PHOTOS = {
 const STATUS_TILE_COLORS = {
   offen:        { box: "border-slate-200 bg-slate-50", text: "text-slate-600" },
   muss_besetzt: { box: "border-orange-200 bg-orange-50", text: "text-orange-700" },
+  kann_besetzt_werden: { box: "border-amber-200 bg-amber-50", text: "text-amber-700" },
   zugesagt:     { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-700" },
   abgesagt:     { box: "border-red-200 bg-red-50", text: "text-red-700" },
   delegiert:    { box: "border-amber-200 bg-amber-50", text: "text-amber-700" },
@@ -138,6 +139,7 @@ const STATUS_TILE_COLORS = {
 const INCOMING_STATUS_LABELS = {
   offen:        "Offen",
   muss_besetzt: "Muss besetzt werden",
+  kann_besetzt_werden: "Kann besetzt werden",
   zugesagt:     "Zugesagt",
   abgesagt:     "Abgesagt",
   delegiert:    "Delegiert",
@@ -160,6 +162,7 @@ const BADGE_COLORS = {
   vertretung:   "bg-emerald-100 text-emerald-700",
   offen:        "bg-slate-100 text-slate-600",
   muss_besetzt: "bg-orange-100 text-orange-700",
+  kann_besetzt_werden: "bg-amber-100 text-amber-700",
   delegiert:    "bg-amber-100 text-amber-700",
   angefragt:    "bg-sky-100 text-sky-700",
   bestaetigt:   "bg-emerald-100 text-emerald-700",
@@ -174,6 +177,7 @@ const SELECT_COLORS = {
   vertretung:   "border-emerald-300 bg-emerald-50 text-emerald-700",
   offen:        "border-slate-300 bg-slate-50 text-slate-600",
   muss_besetzt: "border-orange-300 bg-orange-50 text-orange-700",
+  kann_besetzt_werden: "border-amber-300 bg-amber-50 text-amber-700",
   delegiert:    "border-amber-300 bg-amber-50 text-amber-700",
   angefragt:    "border-sky-300 bg-sky-50 text-sky-700",
   bestaetigt:   "border-emerald-300 bg-emerald-50 text-emerald-700",
@@ -767,6 +771,13 @@ function incomingCardHtml(r, opts) {
   }
   html += '</div>';
 
+  html += '<div>'+microLabel("Einladung erging an (Mehrfachauswahl)")+'<div class="flex flex-wrap gap-1.5">';
+  DIREKTORIUM.forEach(name => {
+    const active = (r.eingeladenAn||[]).includes(name);
+    html += '<button type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors '+(active ? "border border-sky-300 bg-sky-50 text-sky-700" : "border border-slate-300 text-slate-600 hover:bg-slate-50")+'" onclick="toggleIncomingEingeladenAn(\''+r.id+'\',\''+esc(name).replace(/'/g,"&#39;")+'\')">'+avatar(name,16)+esc(name)+'</button>';
+  });
+  html += '</div></div>';
+
   html += '<div>'+microLabel("Direktorium vor Ort (Mehrfachauswahl)")+'<div class="flex flex-wrap gap-1.5">';
   DIREKTORIUM.forEach(name => {
     const active = (r.direktorium||[]).includes(name);
@@ -813,7 +824,7 @@ function confirmAddIncoming() {
   const ort=document.getElementById("new-incoming-ort").value.trim();
   if(!titel && !einlader) return;
   const id=Date.now().toString();
-  const r = { id, einlader, titel, datum, uhrzeit, ort, status:"offen", direktorium:[], delegiertAn:"", bearbeiter:currentUser||"", note:"", einladungUrl:"", einladungName:"", log:[] };
+  const r = { id, einlader, titel, datum, uhrzeit, ort, status:"offen", direktorium:[], eingeladenAn:[], delegiertAn:"", bearbeiter:currentUser||"", note:"", einladungUrl:"", einladungName:"", log:[] };
   addLog(r, "Anfrage angelegt");
   data.incoming.push(r);
   openIncoming[id]=true; addingIncoming=false; render(); scheduleSave();
@@ -840,8 +851,15 @@ function setIncomingNote(id, value) {
 function toggleIncomingDirektorium(id, name) {
   const r=data.incoming.find(x=>x.id===id); if(!r) return;
   if(!r.direktorium) r.direktorium=[];
-  if(r.direktorium.includes(name)) { r.direktorium=r.direktorium.filter(n=>n!==name); addLog(r, name+" entfernt"); }
-  else { r.direktorium.push(name); addLog(r, name+" hinzugefügt"); }
+  if(r.direktorium.includes(name)) { r.direktorium=r.direktorium.filter(n=>n!==name); addLog(r, name+" (vor Ort) entfernt"); }
+  else { r.direktorium.push(name); addLog(r, name+" (vor Ort) hinzugefügt"); }
+  scheduleSave(); renderIncoming(); renderArchiv();
+}
+function toggleIncomingEingeladenAn(id, name) {
+  const r=data.incoming.find(x=>x.id===id); if(!r) return;
+  if(!r.eingeladenAn) r.eingeladenAn=[];
+  if(r.eingeladenAn.includes(name)) { r.eingeladenAn=r.eingeladenAn.filter(n=>n!==name); addLog(r, "Einladung an "+name+" entfernt"); }
+  else { r.eingeladenAn.push(name); addLog(r, "Einladung erging an "+name); }
   scheduleSave(); renderIncoming(); renderArchiv();
 }
 function uploadIncomingFile(id, inputEl) {
