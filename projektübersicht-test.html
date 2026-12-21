@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Projektdashboard</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="apple-touch-icon" href="PD.png">
+<link rel="icon" type="image/png" href="PD.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Projektdashboard">
+<meta name="theme-color" content="#c0392b">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f8f8f6; font-family: Helvetica, Arial, sans-serif; min-height: 100vh; }
+
+  .header { padding: 28px 20px 0; max-width: 1200px; margin: 0 auto; }
+  .header-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #9ca3af; text-transform: uppercase; margin-bottom: 4px; }
+  .header h1 { font-size: 24px; font-weight: 700; color: #111; line-height: 1.2; }
+  .header-sub { font-size: 13px; color: #9ca3af; margin-top: 4px; min-height: 18px; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px 20px 80px; }
+
+  .sync-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; min-height: 28px; flex-wrap: wrap; gap: 8px; }
+  .sync-left { display: flex; align-items: center; gap: 12px; }
+  .sync-status { font-size: 12px; color: #9ca3af; display: flex; align-items: center; gap: 6px; }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #d1d5db; flex-shrink: 0; }
+  .sync-dot.ok   { background: #16a34a; }
+  .sync-dot.busy { background: #f59e0b; animation: pulse 1s infinite; }
+  .sync-dot.err  { background: #dc2626; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .sync-right { display: flex; align-items: center; gap: 8px; }
+  .btn-compact { padding: 4px 10px; border-radius: 6px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; cursor: pointer; font-size: 11px; font-weight: 600; font-family: inherit; transition: all 0.15s; }
+  .btn-compact.active { background: #111; color: #fff; border-color: #111; }
+  .btn-compact:hover:not(.active) { border-color: #9ca3af; }
+  .btn-logout { padding: 4px 10px; border-radius: 6px; border: none; background: none; color: #9ca3af; cursor: pointer; font-size: 12px; font-family: inherit; }
+  .btn-logout:hover { color: #374151; }
+  .btn-save-now { padding: 5px 14px; border-radius: 8px; border: none; background: #111; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; font-family: inherit; transition: background 0.15s; display: flex; align-items: center; gap: 5px; }
+  .btn-save-now:hover { background: #374151; }
+  .btn-save-now.saving { background: #6b7280; cursor: default; }
+  .btn-save-now.saved  { background: #16a34a; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-btn { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 2px solid transparent; cursor: pointer; background: #efefed; color: #9ca3af; transition: all 0.15s; font-family: inherit; }
+  .filter-btn.active-all    { border-color: #111;    background: #f3f4f6; color: #111; }
+  .filter-btn.active-yellow { border-color: #d97706; background: #fffbeb; color: #d97706; }
+  .filter-btn.active-purple { border-color: #7c3aed; background: #f5f3ff; color: #7c3aed; }
+  .filter-btn.active-green  { border-color: #16a34a; background: #f0fdf4; color: #16a34a; }
+  .filter-btn.active-red    { border-color: #dc2626; background: #fef2f2; color: #dc2626; }
+
+  /* ── Cards ── */
+  .projects { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .card { border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; transition: box-shadow 0.2s; flex: 1 1 240px; min-width: 200px; max-width: 320px; }
+  .card:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.10); }
+  .card-yellow { background: #fffbeb; border-color: #fde68a; }
+  .card-purple { background: #f5f3ff; border-color: #ddd6fe; }
+  .card-green  { background: #f0fdf4; border-color: #bbf7d0; }
+  .card-red    { background: #fef2f2; border-color: #fecaca; }
+  .card.due-warning { background: #fff7ed; border-color: #fb923c; box-shadow: 0 0 0 2px #fed7aa; }
+  .card.editing { flex: 1 1 100%; max-width: 100%; background: #fff; border-color: #e5e7eb; }
+
+  /* Compact mode */
+  body.compact .card { padding: 8px 12px; flex: 1 1 180px; min-width: 160px; max-width: 260px; border-radius: 10px; }
+  body.compact .card-name { font-size: 12px; }
+  body.compact .badge { font-size: 10px; padding: 1px 6px; margin-top: 2px; }
+  body.compact .card-note { font-size: 11px; }
+  body.compact .card-bullets { margin-top: 4px; }
+  body.compact .card-bullets li { font-size: 11px; }
+  body.compact .card-dates { margin-top: 4px; }
+  body.compact .dot { width: 8px; height: 8px; margin-top: 3px; }
+
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .card-left   { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .card-name   { font-size: 14px; font-weight: 700; color: #111; line-height: 1.3; }
+  .card-actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .card-actions button { background: none; border: none; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 6px; opacity: 0.4; transition: opacity 0.15s; }
+  .card-actions button:hover { opacity: 1; }
+
+  /* Note field */
+  .card-note { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.5; font-style: italic; padding-left: 20px; white-space: pre-wrap; }
+
+  /* Bullets / checkboxes */
+  .card-bullets { margin-top: 6px; padding-left: 4px; }
+  .card-bullets ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+  .card-bullets li { font-size: 12px; color: #6b7280; line-height: 1.4; display: flex; gap: 7px; align-items: flex-start; cursor: pointer; border-radius: 6px; padding: 2px 4px; transition: background 0.1s; }
+  .card-bullets li:hover { background: rgba(0,0,0,0.04); }
+  .card-bullets li:hover .cb-box { border-color: #6b7280; }
+  .cb-box { width: 12px; height: 12px; border: 1.5px solid #d1d5db; border-radius: 3px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; background: #fff; }
+  .cb-box.checking { border-color: #16a34a; background: #16a34a; }
+  .cb-check { display: none; color: #fff; font-size: 8px; font-weight: 700; }
+  .cb-box.checking .cb-check { display: block; }
+  .cb-label { flex: 1; }
+  .cb-label.checking { text-decoration: line-through; color: #9ca3af; }
+
+  .card-dates { margin-top: 6px; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+  .card-due { font-size: 11px; color: #9ca3af; }
+  .card-due.warning { color: #ea580c; font-weight: 600; }
+  .card-end { font-size: 11px; color: #9ca3af; }
+
+  .badge { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 600; border-radius: 20px; padding: 2px 8px; letter-spacing: 0.3px; }
+  .badge-yellow { color: #d97706; background: #fef3c7; border: 1px solid #fde68a; }
+  .badge-purple { color: #7c3aed; background: #ede9fe; border: 1px solid #ddd6fe; }
+  .badge-green  { color: #16a34a; background: #dcfce7; border: 1px solid #bbf7d0; }
+  .badge-red    { color: #dc2626; background: #fee2e2; border: 1px solid #fecaca; }
+
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .dot-yellow { background: #d97706; }
+  .dot-purple { background: #7c3aed; }
+  .dot-green  { background: #16a34a; }
+  .dot-red    { background: #dc2626; }
+
+  /* Edit form */
+  .edit-form { display: flex; flex-direction: column; gap: 12px; }
+  .edit-name { font-size: 14px; font-weight: 600; border: none; border-bottom: 2px solid #e5e7eb; outline: none; padding-bottom: 4px; font-family: inherit; color: #111; background: transparent; width: 100%; }
+  .edit-textarea { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; font-family: inherit; color: #374151; resize: none; outline: none; line-height: 1.6; background: #fafafa; width: 100%; overflow: hidden; min-height: 52px; }
+  .edit-hint { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+  .date-row { display: flex; align-items: center; gap: 8px; }
+  .edit-due { font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 7px 10px; font-family: inherit; color: #374151; outline: none; background: #fafafa; flex: 1; }
+  .edit-due-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+  .btn-clear-date { padding: 6px 10px; border-radius: 8px; border: 1.5px solid #e5e7eb; background: #fff; color: #9ca3af; cursor: pointer; font-size: 12px; font-family: inherit; white-space: nowrap; flex-shrink: 0; }
+  .btn-clear-date:hover { border-color: #dc2626; color: #dc2626; }
+  .status-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+  .status-btn { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 2px solid #e5e7eb; background: #f9fafb; color: #9ca3af; cursor: pointer; display: flex; align-items: center; gap: 5px; font-family: inherit; }
+  .status-btn.sel-yellow { border-color: #d97706; background: #fffbeb; color: #d97706; }
+  .status-btn.sel-purple { border-color: #7c3aed; background: #f5f3ff; color: #7c3aed; }
+  .status-btn.sel-green  { border-color: #16a34a; background: #f0fdf4; color: #16a34a; }
+  .status-btn.sel-red    { border-color: #dc2626; background: #fef2f2; color: #dc2626; }
+  .status-dot-sm { width: 7px; height: 7px; border-radius: 50%; }
+  .edit-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-cancel { padding: 6px 14px; border-radius: 8px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; cursor: pointer; font-size: 13px; font-family: inherit; }
+  .btn-save   { padding: 6px 14px; border-radius: 8px; border: none; background: #111; color: #fff; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; }
+
+  .add-btn { width: 100%; padding: 12px; border-radius: 14px; border: 2px dashed #d1d5db; background: transparent; color: #9ca3af; font-size: 14px; cursor: pointer; font-family: inherit; margin-top: 10px; transition: all 0.15s; }
+  .add-btn:hover { border-color: #9ca3af; color: #6b7280; }
+  .add-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 18px 20px; margin-top: 10px; }
+  .empty { text-align: center; color: #d1d5db; padding: 32px 0; font-size: 14px; width: 100%; }
+
+  /* Asana sections */
+  .section-divider { border: none; border-top: 1.5px solid #e5e7eb; margin: 24px 0; }
+  .asana-section { margin-bottom: 24px; }
+  .asana-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .asana-section-left { display: flex; align-items: center; gap: 10px; }
+  .asana-section-title { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: #9ca3af; text-transform: uppercase; }
+  .asana-status { font-size: 11px; color: #9ca3af; }
+  .btn-refresh { padding: 3px 8px; border-radius: 6px; border: 1.5px solid #e5e7eb; background: #fff; color: #9ca3af; cursor: pointer; font-size: 11px; font-family: inherit; transition: all 0.15s; }
+  .btn-refresh:hover { border-color: #9ca3af; color: #374151; }
+  .btn-refresh.spinning { animation: spin 0.8s linear infinite; }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  /* Asana task cards */
+  .asana-tasks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .asana-task { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 9px 13px; flex: 1 1 200px; min-width: 160px; max-width: 280px; display: flex; flex-direction: column; gap: 3px; transition: box-shadow 0.15s; }
+  .asana-task:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .asana-task.overdue  { border-color: #fca5a5; background: #fef2f2; }
+  .asana-task.due-soon { border-color: #fde68a; background: #fffbeb; }
+  .asana-task-top { display: flex; align-items: flex-start; gap: 8px; }
+  .asana-cb { width: 14px; height: 14px; border: 1.5px solid #d1d5db; border-radius: 50%; flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; background: #fff; }
+  .asana-cb:hover { border-color: #16a34a; }
+  .asana-cb.completing { border-color: #16a34a; background: #16a34a; }
+  .asana-cb-check { display: none; color: #fff; font-size: 8px; font-weight: 700; }
+  .asana-cb.completing .asana-cb-check { display: block; }
+  .asana-task-name { font-size: 13px; font-weight: 600; color: #111; line-height: 1.3; flex: 1; text-decoration: none; }
+  .asana-task-name:hover { text-decoration: underline; }
+  .asana-task-due { font-size: 11px; color: #9ca3af; padding-left: 22px; }
+  .asana-task-due.overdue  { color: #dc2626; font-weight: 600; }
+  .asana-task-due.due-soon { color: #d97706; font-weight: 600; }
+  .asana-empty { font-size: 13px; color: #d1d5db; padding: 10px 0; }
+
+  /* SKS-Leitungsdashboard */
+  .sks-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .sks-filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sks-filter-sep { width: 1px; height: 18px; background: #e5e7eb; margin: 0 2px; }
+  .sks-filter-btn { padding: 4px 11px; border-radius: 20px; font-size: 11.5px; font-weight: 600; border: 2px solid transparent; cursor: pointer; background: #efefed; color: #9ca3af; transition: all 0.15s; font-family: inherit; }
+  .sks-filter-btn.active { border-color: #111; background: #f3f4f6; color: #111; }
+  .sks-projects { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sks-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; flex: 1 1 280px; min-width: 240px; max-width: 380px; border-left: 4px solid #d1d5db; }
+  .sks-card.sc-green  { border-left-color: #22C55E; }
+  .sks-card.sc-orange { border-left-color: #F97316; }
+  .sks-card.sc-red    { border-left-color: #EF4444; }
+  .sks-card.editing { flex: 1 1 100%; max-width: 100%; }
+  .sks-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .sks-card-title { font-size: 14px; font-weight: 700; color: #111; line-height: 1.3; }
+  .sks-card-meta { font-size: 11px; color: #9ca3af; margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sks-team-tag { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 20px; }
+  .sks-badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 20px; padding: 2px 8px; }
+  .sks-badge.sc-green  { color: #15803d; background: #F0FDF4; border: 1px solid #bbf7d0; }
+  .sks-badge.sc-orange { color: #c2410c; background: #FFF7ED; border: 1px solid #fed7aa; }
+  .sks-badge.sc-red    { color: #dc2626; background: #FEF2F2; border: 1px solid #fecaca; }
+  .sks-card-actions button { background: none; border: none; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 6px; opacity: 0.4; }
+  .sks-card-actions button:hover { opacity: 1; }
+  .sks-info { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
+  .sks-dates { font-size: 11px; color: #9ca3af; margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .sks-todos { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+  .sks-todo { font-size: 12px; color: #374151; display: flex; gap: 6px; align-items: flex-start; cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+  .sks-todo:hover { background: rgba(0,0,0,0.04); }
+  .sks-todo-cb { width: 12px; height: 12px; border: 1.5px solid #d1d5db; border-radius: 3px; flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; }
+  .sks-todo-cb.done { border-color: #16a34a; background: #16a34a; }
+  .sks-todo-cb-check { display: none; color: #fff; font-size: 8px; }
+  .sks-todo-cb.done .sks-todo-cb-check { display: block; }
+  .sks-todo-label { flex: 1; }
+  .sks-todo-label.done { text-decoration: line-through; color: #9ca3af; }
+  .sks-todo-due { font-size: 10px; color: #9ca3af; }
+  .sks-todo-due.overdue { color: #dc2626; font-weight: 600; }
+  .sks-todo-del { background: none; border: none; cursor: pointer; color: #d1d5db; font-size: 11px; padding: 0 3px; opacity: 0; }
+  .sks-todo:hover .sks-todo-del { opacity: 1; }
+  .sks-todo-del:hover { color: #dc2626; }
+  .sks-edit-form { display: flex; flex-direction: column; gap: 10px; }
+  .sks-status-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sks-status-btn { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 2px solid #e5e7eb; background: #f9fafb; color: #9ca3af; cursor: pointer; font-family: inherit; }
+  .sks-status-btn.sel-green  { border-color: #22C55E; background: #F0FDF4; color: #15803d; }
+  .sks-status-btn.sel-orange { border-color: #F97316; background: #FFF7ED; color: #c2410c; }
+  .sks-status-btn.sel-red    { border-color: #EF4444; background: #FEF2F2; color: #dc2626; }
+
+  /* Termine list */
+  .termine-section-heading { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #9ca3af; text-transform: uppercase; margin: 14px 0 8px; }
+  .termine-section-heading:first-child { margin-top: 0; }
+  .termine-items { display: flex; flex-direction: column; gap: 8px; }
+  .termine-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px 16px; display: flex; align-items: flex-start; gap: 14px; text-decoration: none; transition: box-shadow 0.15s, border-color 0.15s; }
+  .termine-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-color: #9ca3af; }
+  .termine-card.overdue { border-color: #fca5a5; background: #fef2f2; }
+  .termine-card.soon    { border-color: #fde68a; background: #fffbeb; }
+
+  .termine-card-date { flex-shrink: 0; text-align: center; background: #f3f4f6; border-radius: 8px; padding: 6px 10px; min-width: 50px; }
+  .termine-card.overdue .termine-card-date { background: #fee2e2; }
+  .termine-card.soon    .termine-card-date { background: #fef3c7; }
+  .termine-card-date-day   { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; }
+  .termine-card-date-num   { font-size: 19px; font-weight: 700; color: #111; line-height: 1.1; }
+  .termine-card-date-month { font-size: 10px; color: #6b7280; }
+  .termine-card-date-time  { font-size: 10px; font-weight: 700; color: #6b7280; margin-top: 3px; padding-top: 3px; border-top: 1px solid #e5e7eb; }
+  .termine-card.overdue .termine-card-date-time { color: #dc2626; border-top-color: #fca5a5; }
+  .termine-card.soon    .termine-card-date-time { color: #d97706; border-top-color: #fde68a; }
+  .termine-card.overdue .termine-card-date-day,
+  .termine-card.overdue .termine-card-date-num,
+  .termine-card.overdue .termine-card-date-month { color: #dc2626; }
+  .termine-card.soon .termine-card-date-day,
+  .termine-card.soon .termine-card-date-num,
+  .termine-card.soon .termine-card-date-month { color: #d97706; }
+
+  .termine-card-content { flex: 1; min-width: 0; }
+  .termine-card-title { font-size: 14px; font-weight: 700; color: #111; line-height: 1.3; }
+  .termine-card-fields { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; }
+  .termine-card-field { display: flex; align-items: baseline; gap: 5px; }
+  .termine-card-field-label { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  .termine-card-field-value { font-size: 12px; color: #374151; }
+  .termine-tag { display: inline-block; background: #f3f4f6; border-radius: 6px; padding: 1px 7px; font-size: 12px; color: #374151; }
+  .termine-tag.highlight { background: #fef3c7; color: #d97706; }
+
+
+  /* Quick Todo */
+  .todo-input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .todo-input { flex: 1; font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 7px 12px; font-family: inherit; color: #111; outline: none; background: #fff; transition: border-color 0.15s; }
+  .todo-input:focus { border-color: #9ca3af; }
+  .todo-input::placeholder { color: #d1d5db; }
+  .todo-add-btn { padding: 7px 14px; border-radius: 8px; border: none; background: #111; color: #fff; cursor: pointer; font-size: 13px; font-family: inherit; font-weight: 600; flex-shrink: 0; }
+  .todo-add-btn:hover { background: #374151; }
+  .todo-columns { display: flex; gap: 14px; align-items: flex-start; }
+  .todo-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .todo-column-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+  .todo-column-label.red    { color: #dc2626; }
+  .todo-column-label.orange { color: #d97706; }
+  .todo-column-label.blue   { color: #2563eb; }
+  .todo-column-label.purple { color: #7c3aed; }
+  .todo-column-empty { font-size: 12px; color: #d1d5db; }
+
+  .todo-overdue-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .todo-overdue-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #dc2626; margin-bottom: 6px; width: 100%; }
+
+  .todo-item { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 9px 12px; display: flex; align-items: flex-start; gap: 8px; transition: box-shadow 0.15s, border-color 0.15s; border-left: 4px solid #d1d5db; }
+  .todo-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  .todo-item.prio-red    { border-left-color: #dc2626; }
+  .todo-item.prio-orange { border-left-color: #d97706; }
+  .todo-item.prio-blue   { border-left-color: #2563eb; }
+  .todo-item.prio-purple { border-left-color: #7c3aed; }
+  .todo-item.overdue { border-color: #fca5a5 !important; border-left-color: #dc2626 !important; background: #fef2f2; }
+
+  .todo-cb { width: 14px; height: 14px; border: 1.5px solid #d1d5db; border-radius: 50%; flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; background: #fff; }
+  .todo-cb:hover { border-color: #16a34a; }
+  .todo-cb.completing { border-color: #16a34a; background: #16a34a; }
+  .todo-cb-check { display: none; color: #fff; font-size: 8px; font-weight: 700; }
+  .todo-cb.completing .todo-cb-check { display: block; }
+
+  .todo-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .todo-label { font-size: 13px; color: #374151; line-height: 1.4; }
+  .todo-label.done { text-decoration: line-through; color: #9ca3af; }
+
+  .todo-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .todo-dots { display: flex; gap: 4px; }
+  .todo-dot { width: 11px; height: 11px; border-radius: 50%; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.1s; }
+  .todo-dot:hover { transform: scale(1.2); }
+  .todo-dot.red    { background: #fca5a5; }
+  .todo-dot.orange { background: #fcd34d; }
+  .todo-dot.blue   { background: #93c5fd; }
+  .todo-dot.active.red    { background: #dc2626; border-color: #991b1b; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #dc2626; }
+  .todo-dot.active.orange { background: #d97706; border-color: #92400e; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #d97706; }
+  .todo-dot.active.blue   { background: #2563eb; border-color: #1e3a8a; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb; }
+  .todo-dot.purple        { background: #ddd6fe; }
+  .todo-dot.active.purple { background: #7c3aed; border-color: #5b21b6; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #7c3aed; }
+
+  .todo-date-input { font-size: 11px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 5px; font-family: inherit; color: #6b7280; outline: none; background: #fafafa; width: 92px; }
+  .todo-date-input:focus { border-color: #9ca3af; }
+  .todo-due-label { font-size: 11px; color: #9ca3af; }
+  .todo-due-label.overdue { color: #dc2626; font-weight: 600; }
+
+  .todo-empty { font-size: 13px; color: #d1d5db; padding: 8px 0; }
+
+  /* Besprechungsthemen */
+  .meeting-boards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .meeting-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; flex: 0 1 auto; width: fit-content; min-width: 200px; max-width: 340px; }
+  .meeting-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .meeting-card-name { font-size: 14px; font-weight: 700; color: #111; }
+  .meeting-card-actions button { background: none; border: none; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 6px; opacity: 0.4; }
+  .meeting-card-actions button:hover { opacity: 1; }
+  .meeting-topics { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+  .meeting-topic { font-size: 13px; color: #374151; line-height: 1.4; display: flex; gap: 7px; align-items: flex-start; cursor: pointer; border-radius: 6px; padding: 3px 4px; transition: background 0.1s; }
+  .meeting-topic:hover { background: rgba(0,0,0,0.04); }
+  .meeting-topic:hover .mt-box { border-color: #6b7280; }
+  .mt-box { width: 13px; height: 13px; border: 1.5px solid #d1d5db; border-radius: 3px; flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; background: #fff; }
+  .mt-box.checking { border-color: #16a34a; background: #16a34a; }
+  .mt-check { display: none; color: #fff; font-size: 9px; font-weight: 700; }
+  .mt-box.checking .mt-check { display: block; }
+  .mt-label { flex: 1; }
+  .mt-label.checking { text-decoration: line-through; color: #9ca3af; }
+  .meeting-topic-empty { font-size: 12px; color: #d1d5db; padding: 4px 0; }
+  .meeting-add-topic { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid #f3f4f6; }
+  .meeting-add-topic input { flex: 1 1 100px; min-width: 0; font-size: 12px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 6px 9px; font-family: inherit; outline: none; background: #fafafa; }
+  .meeting-add-topic input:focus { border-color: #9ca3af; }
+  .meeting-add-topic button { background: none; border: none; cursor: pointer; color: #9ca3af; font-size: 13px; padding: 0 4px; }
+  .meeting-add-topic button:hover { color: #111; }
+  .meeting-add-card { background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 16px 18px; margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+  .meeting-add-card input { flex: 1; font-size: 13px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 7px 10px; font-family: inherit; outline: none; }
+  .meeting-add-card input:focus { border-color: #9ca3af; }
+  /* Login */
+  .login-screen { max-width: 680px; margin: 80px auto; padding: 0 20px; text-align: center; }
+  .login-screen h2 { font-size: 20px; font-weight: 700; color: #111; margin-bottom: 10px; }
+  .login-screen p { font-size: 14px; color: #6b7280; margin-bottom: 28px; line-height: 1.6; }
+  .btn-login-big { padding: 12px 28px; border-radius: 10px; border: 1.5px solid #e5e7eb; background: #fff; color: #111; cursor: pointer; font-size: 15px; font-weight: 600; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .btn-login-big:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+
+  /* Mobile */
+  @media (max-width: 600px) {
+    .header { padding: 20px 16px 0; }
+    .container { padding: 16px 16px 60px; }
+    .card { flex: 1 1 100%; max-width: 100%; }
+    .asana-task { flex: 1 1 100%; max-width: 100%; }
+    body.compact .card { flex: 1 1 calc(50% - 5px); min-width: 140px; }
+    .termine-date { min-width: 90px; font-size: 11px; }
+    .sync-bar { flex-direction: column; align-items: flex-start; }
+    .todo-columns { flex-direction: column; }
+    .meeting-card { width: 100%; max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="login-screen" style="display:none">
+  <h2>Projektdashboard</h2>
+  <p>Melde dich mit deinem Google-Konto an.<br>Die Daten werden in deinem Google Drive gespeichert<br>und sind auf allen Geräten verfügbar.</p>
+  <button class="btn-login-big" onclick="signIn()">🔐 Mit Google anmelden</button>
+</div>
+
+<div id="app" style="display:none">
+  <div class="header">
+    <div class="header-label">Mein persönliches</div>
+    <h1>Projektdashboard</h1>
+    <div class="header-sub" id="summary"></div>
+  </div>
+  <div class="container">
+    <div class="sync-bar">
+      <div class="sync-left">
+        <div class="sync-status">
+          <div class="sync-dot" id="sync-dot"></div>
+          <span id="sync-label">Verbinde…</span>
+        </div>
+      </div>
+      <div class="sync-right">
+        <button class="btn-save-now" id="btn-save-now" onclick="saveNow()">💾 Speichern</button>
+        <button class="btn-compact" id="compact-btn" onclick="toggleCompact()">Kompakt</button>
+        <button class="btn-logout" onclick="signOut()">Abmelden</button>
+      </div>
+    </div>
+
+    <!-- Asana Prio 1 -->
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">Meine Prio-1-Aufgaben</div>
+          <button class="btn-refresh" id="refresh-asana" onclick="loadAsanaTasks(true)">↻</button>
+        </div>
+        <div class="asana-status" id="asana-status">Lädt…</div>
+      </div>
+      <div class="asana-tasks" id="asana-tasks"></div>
+    </div>
+
+    <hr class="section-divider">
+
+    <!-- Quick Todo -->
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">Schnelle To-dos <span style="font-size:12px;font-weight:500;opacity:.6">· Test: Sync mit Asana</span></div>
+        </div>
+        <div class="asana-status" id="todo-count"></div>
+      </div>
+      <div id="todo-import" style="display:none;margin:6px 0 10px;font-size:13px">
+        <span id="todo-import-text"></span>
+        <button class="todo-add-btn" onclick="importDriveTodos()">Nach Asana übernehmen</button>
+      </div>
+      <div class="todo-input-row">
+        <input class="todo-input" id="todo-input" placeholder="Aufgabe eingeben und Enter drücken…" onkeydown="todoKeydown(event)" />
+        <button class="todo-add-btn" onclick="addTodo()">+ Hinzufügen</button>
+      </div>
+      <div id="todo-items"></div>
+    </div>
+    <hr class="section-divider">
+
+    <!-- Besprechungsthemen -->
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">Themen für Besprechungen</div>
+        </div>
+        <div class="asana-status" id="meeting-status"></div>
+      </div>
+      <div class="meeting-boards" id="meeting-boards"></div>
+      <button class="add-btn" onclick="startAddMeeting()">+ Person / Gremium hinzufügen</button>
+      <div id="meeting-add-area"></div>
+    </div>
+
+    <hr class="section-divider">
+
+    <!-- SKS-Leitungsdashboard -->
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">SKS-Leitungsdashboard</div>
+          <button class="btn-refresh" id="refresh-sks" onclick="loadSksProjects(true)">↻</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="asana-status" id="sks-status">Lädt…</div>
+          <a href="https://sks-leitungsdashboard.vercel.app/dashboard" target="_blank" style="font-size:11px;font-weight:600;color:#9ca3af;text-decoration:none;border:1.5px solid #e5e7eb;padding:3px 8px;border-radius:6px;background:#fff;">↗ Vollansicht</a>
+        </div>
+      </div>
+      <div class="sks-filters" id="sks-filters"></div>
+      <div class="sks-projects" id="sks-projects"></div>
+    </div>
+
+    <hr class="section-divider">
+    <!-- Filters + Projects -->
+    <div class="filters" id="filters"></div>
+    <div class="projects" id="projects"></div>
+    <button class="add-btn" onclick="startAdd()">+ Projekt hinzufügen</button>
+    <div id="add-area"></div>
+
+    <hr class="section-divider">
+
+    <!-- Ehrengäste-Management -->
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">Ehrengäste-Management</div>
+          <button class="btn-refresh" id="refresh-ehren" onclick="loadEhrenGaeste(true)">↻</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="asana-status" id="ehren-status">Lädt…</div>
+          <a href="https://riedlchr.github.io/projektdashboard/terminedirektorium.html" target="_blank" style="font-size:11px;font-weight:600;color:#9ca3af;text-decoration:none;border:1.5px solid #e5e7eb;padding:3px 8px;border-radius:6px;background:#fff;">✏️ Bearbeiten</a>
+        </div>
+      </div>
+      <div id="ehren-events"></div>
+    </div>
+
+    <hr class="section-divider">
+    <div class="asana-section">
+      <div class="asana-section-header">
+        <div class="asana-section-left">
+          <div class="asana-section-title">ÖA Termine 2026</div>
+          <button class="btn-refresh" id="refresh-termine" onclick="loadTermine(true)">↻</button>
+        </div>
+        <div class="asana-status" id="termine-status">Lädt…</div>
+      </div>
+      <div id="termine-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CLIENT_ID = "907159149164-mmpm2dntmhad9qg304dadmkgid5skacb.apps.googleusercontent.com";
+const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const FILE_NAME = "caritas_projekte.json";
+const VERCEL = "https://projektdashboard-theta.vercel.app";
+
+const STATUS = {
+  yellow: { label: "To Do notwendig",  dot: "#d97706" },
+  purple: { label: "Wartet auf andere", dot: "#7c3aed" },
+  green:  { label: "Auf Kurs",          dot: "#16a34a" },
+  red:    { label: "On Hold",           dot: "#dc2626" },
+};
+
+const DEFAULT_PROJECTS = [
+  { id: 1, name: "CaritasAI – Interne KI-Plattform",              status: "green",  bullets: ["Rollout läuft", "Nutzung steigt kontinuierlich"], due: "", end: "", note: "" },
+  { id: 2, name: "10 Jahre Hannes Ziselsberger – Jubiläumsfeier", status: "yellow", bullets: ["Einladungen in Vorbereitung", "Sponsoring offen"], due: "2026-09-01", end: "2026-10-01", note: "" },
+];
+
+let tokenClient, accessToken = null, driveFileId = null;
+let projects = [], filter = "all", editingId = null, saveTimer = null;
+let newDraft = { name: "", rawNote: "", status: "yellow", due: "", end: "", note: "" };
+let compactMode = localStorage.getItem("compact") === "1";
+
+// ── Compact mode ──────────────────────────────────────────────
+function toggleCompact() {
+  compactMode = !compactMode;
+  localStorage.setItem("compact", compactMode ? "1" : "0");
+  applyCompact();
+}
+function applyCompact() {
+  document.body.classList.toggle("compact", compactMode);
+  const btn = document.getElementById("compact-btn");
+  if (btn) btn.classList.toggle("active", compactMode);
+}
+
+// ── Date helpers ──────────────────────────────────────────────
+function fmtDate(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr); d.setHours(12,0,0,0);
+  return d.toLocaleDateString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+function isDueWarning(due) {
+  if (!due) return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(due); d.setHours(0,0,0,0);
+  return (d - today) / (1000*60*60*24) <= 14;
+}
+function dueLabel(due) {
+  if (!due) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(due); d.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / (1000*60*60*24));
+  const fmt = fmtDate(due);
+  if (diff < 0)   return `⚠️ Überfällig seit ${Math.abs(diff)} Tagen`;
+  if (diff === 0) return `⚠️ Fällig heute`;
+  if (diff <= 14) return `⚠️ Fällig in ${diff} Tagen (${fmt})`;
+  return `📅 Erinnerung: ${fmt}`;
+}
+function endLabel(end) {
+  if (!end) return null;
+  return `🏁 Projektende: ${fmtDate(end)}`;
+}
+function asanaDueLabel(due_on) {
+  if (!due_on) return { label: null, cls: "" };
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(due_on); d.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / (1000*60*60*24));
+  const fmt = fmtDate(due_on);
+  if (diff < 0)   return { label: `⚠️ Überfällig · ${fmt}`, cls: "overdue" };
+  if (diff === 0) return { label: `⚠️ Heute fällig`, cls: "due-soon" };
+  if (diff <= 7)  return { label: `⚠️ In ${diff} Tagen · ${fmt}`, cls: "due-soon" };
+  return { label: `📅 ${fmt}`, cls: "" };
+}
+
+// ── Sorting ───────────────────────────────────────────────────
+function statusScore(p) {
+  if (p.status === "yellow") return 0;
+  if (p.status === "purple") return 1;
+  if (p.status === "green")  return 2;
+  if (p.status === "red")    return 3;
+  return 4;
+}
+function sortProjects(list) {
+  return [...list].sort((a, b) => {
+    const aDue = a.due ? new Date(a.due) : null;
+    const bDue = b.due ? new Date(b.due) : null;
+    if (aDue && bDue) { const d = aDue - bDue; return d !== 0 ? d : a.name.localeCompare(b.name, "de"); }
+    if (aDue && !bDue) return -1;
+    if (!aDue && bDue) return 1;
+    const ss = statusScore(a) - statusScore(b);
+    return ss !== 0 ? ss : a.name.localeCompare(b.name, "de");
+  });
+}
+
+// ── Google Identity ───────────────────────────────────────────
+window.addEventListener("load", () => {
+  applyCompact();
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: () => {} });
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPE,
+    login_hint: "mail@christophriedl.at",
+    callback: async (resp) => {
+      if (resp.error) { setSyncState("err", "Anmeldung fehlgeschlagen"); return; }
+      accessToken = resp.access_token;
+      localStorage.setItem("caritas_signed_in", "1");
+      scheduleTokenRefresh();
+      showApp();
+      loadAllData();
+    }
+  });
+  if (localStorage.getItem("caritas_signed_in") === "1") {
+    showApp(); setSyncState("busy", "Verbinde…");
+    tokenClient.requestAccessToken({ prompt: "" });
+  } else {
+    document.getElementById("login-screen").style.display = "";
+  }
+});
+
+function signIn() { tokenClient.requestAccessToken({ prompt: "consent" }); }
+function signOut() {
+  if (accessToken) google.accounts.oauth2.revoke(accessToken);
+  accessToken = null; driveFileId = null;
+  localStorage.removeItem("caritas_signed_in");
+  document.getElementById("app").style.display = "none";
+  document.getElementById("login-screen").style.display = "";
+}
+function showApp() {
+  // Only shows the UI – does NOT load data (needs token first)
+  document.getElementById("login-screen").style.display = "none";
+  document.getElementById("app").style.display = "";
+}
+async function loadAllData() {
+  // Called only after token is confirmed available
+  await loadFromDrive();
+  loadTodosFromDrive();
+  loadMeetingsFromDrive();
+  loadAsanaTasks();
+  loadTermine();
+  loadEhrenGaeste();
+  loadSksProjects();
+}
+
+// ── Sync ──────────────────────────────────────────────────────
+function setSyncState(state, label) {
+  const dot = document.getElementById("sync-dot");
+  const lbl = document.getElementById("sync-label");
+  if (!dot) return;
+  dot.className = "sync-dot" + (state ? " "+state : "");
+  lbl.textContent = label;
+}
+
+// Proactively refresh token every 50 minutes (before 1-hour expiry)
+function scheduleTokenRefresh() {
+  setTimeout(() => {
+    tokenClient.requestAccessToken({ prompt: "" });
+  }, 50 * 60 * 1000);
+}
+
+async function driveRequest(method, url, body) {
+  const headers = { Authorization: "Bearer " + accessToken };
+  if (body) headers["Content-Type"] = "application/json";
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) throw new Error(await res.text());
+  return res;
+}
+
+async function driveUpdate(fileId, content) {
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files/"+fileId+"?uploadType=media",
+    { method: "PATCH", headers: { Authorization: "Bearer "+accessToken, "Content-Type": "application/json" }, body: JSON.stringify(content) }
+  );
+  if (!res.ok) throw new Error(await res.text());
+  return res;
+}
+async function findFile() {
+  const res = await driveRequest("GET", "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27"+FILE_NAME+"%27&fields=files(id)");
+  const data = await res.json();
+  return data.files && data.files.length ? data.files[0].id : null;
+}
+async function readFile(id) {
+  const res = await driveRequest("GET", "https://www.googleapis.com/drive/v3/files/"+id+"?alt=media");
+  return res.json();
+}
+async function createFile(content) {
+  const meta = { name: FILE_NAME, parents: ["appDataFolder"] };
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  form.append("file",     new Blob([JSON.stringify(content)], { type: "application/json" }));
+  const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+    { method: "POST", headers: { Authorization: "Bearer "+accessToken }, body: form });
+  if (!res.ok) throw new Error(await res.text());
+  return (await res.json()).id;
+}
+async function updateFile(id, content) {
+  await driveUpdate(id, content);
+}
+async function loadFromDrive() {
+  setSyncState("busy", "Lade Daten…");
+  try {
+    driveFileId = await findFile();
+    projects = driveFileId ? await readFile(driveFileId) : JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+    if (!driveFileId) driveFileId = await createFile(projects);
+    projects = projects.map(p => ({ due: "", end: "", note: "", ...p, status: p.status === "gray" ? "red" : p.status }));
+    setSyncState("ok", "Gespeichert in Google Drive");
+    render();
+  } catch(e) {
+    setSyncState("err", "Fehler beim Laden");
+    projects = JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+    render();
+  }
+}
+function scheduleSave() {
+  setSyncState("busy", "Speichert…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      if (!accessToken) { setSyncState("err", "Nicht angemeldet"); return; }
+      if (!driveFileId) driveFileId = await createFile(projects);
+      else await updateFile(driveFileId, projects);
+      setSyncState("ok", "Gespeichert · " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }));
+    } catch(e) { setSyncState("err", "Speichern fehlgeschlagen"); }
+  }, 1200);
+}
+
+async function saveNow() {
+  const btn = document.getElementById("btn-save-now");
+  if (btn) { btn.classList.add("saving"); btn.textContent = "⏳ Speichert…"; btn.disabled = true; }
+  clearTimeout(saveTimer);
+  clearTimeout(todoSaveTimer);
+  clearTimeout(meetingSaveTimer);
+  try {
+    if (!accessToken) { setSyncState("err", "Nicht angemeldet"); return; }
+    // Save projects
+    if (!driveFileId) driveFileId = await createFile(projects);
+    else await updateFile(driveFileId, projects);
+    // Save todos
+    if (todos.length >= 0) {
+      if (!todoFileId) todoFileId = await createTodoFile(todos);
+      else await driveUpdate(todoFileId, todos);
+    }
+    // Save meetings
+    if (meetings.length >= 0) {
+      if (!meetingFileId) meetingFileId = await createMeetingFile(meetings);
+      else await driveUpdate(meetingFileId, meetings);
+    }
+    setSyncState("ok", "Gespeichert · " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }));
+    if (btn) { btn.classList.remove("saving"); btn.classList.add("saved"); btn.textContent = "✓ Gespeichert"; btn.disabled = false; }
+    setTimeout(() => { if (btn) { btn.classList.remove("saved"); btn.textContent = "💾 Speichern"; } }, 2000);
+  } catch(e) {
+    setSyncState("err", "Speichern fehlgeschlagen");
+    if (btn) { btn.classList.remove("saving"); btn.textContent = "💾 Speichern"; btn.disabled = false; }
+  }
+}
+
+// ── Render ────────────────────────────────────────────────────
+function render() { renderSummary(); renderFilters(); renderProjects(); }
+
+function renderSummary() {
+  const c = { yellow: projects.filter(p=>p.status==="yellow").length, purple: projects.filter(p=>p.status==="purple").length, green: projects.filter(p=>p.status==="green").length, red: projects.filter(p=>p.status==="red").length };
+  const el = document.getElementById("summary");
+  if (el) el.textContent = `${projects.length} Projekte · ${c.yellow} to do · ${c.purple} wartet · ${c.green} auf Kurs · ${c.red} on hold`;
+}
+function renderFilters() {
+  const c = { yellow: projects.filter(p=>p.status==="yellow").length, purple: projects.filter(p=>p.status==="purple").length, green: projects.filter(p=>p.status==="green").length, red: projects.filter(p=>p.status==="red").length };
+  const btns = [{ key:"all", label:"Alle" }, { key:"yellow", label:`To Do (${c.yellow})` }, { key:"purple", label:`Wartet (${c.purple})` }, { key:"green", label:`Auf Kurs (${c.green})` }, { key:"red", label:`On Hold (${c.red})` }];
+  const el = document.getElementById("filters");
+  if (el) el.innerHTML = btns.map(b => `<button class="filter-btn ${filter===b.key?"active-"+b.key:""}" onclick="setFilter('${b.key}')">${b.label}</button>`).join("");
+}
+function renderProjects() {
+  let list = filter === "all" ? projects : projects.filter(p => p.status === filter);
+  list = sortProjects(list);
+  const el = document.getElementById("projects");
+  if (!el) return;
+  if (list.length === 0) { el.innerHTML = `<div class="empty">Keine Projekte in dieser Kategorie.</div>`; return; }
+  el.innerHTML = list.map(p => editingId === p.id ? renderEditCard(p) : renderViewCard(p)).join("");
+  document.querySelectorAll(".edit-textarea").forEach(ta => autoGrow(ta));
+}
+
+function renderViewCard(p) {
+  const s = STATUS[p.status];
+  const warning = isDueWarning(p.due);
+  const dl = dueLabel(p.due);
+  const el = endLabel(p.end);
+  const bullets = p.bullets || [];
+  const noteHtml = p.note ? `<div class="card-note">${esc(p.note)}</div>` : "";
+  const bulletsHtml = bullets.length
+    ? `<div class="card-bullets"><ul>${bullets.map((b,i)=>`<li onclick="checkBullet(${p.id},${i},this)"><div class="cb-box"><span class="cb-check">✓</span></div><span class="cb-label">${esc(b)}</span></li>`).join("")}</ul></div>` : "";
+  const datesHtml = (dl||el) ? `<div class="card-dates">${dl?`<div class="card-due ${warning?"warning":""}">${dl}</div>`:""}${el?`<div class="card-end">${el}</div>`:""}</div>` : "";
+  return `<div class="card card-${p.status}${warning?" due-warning":""}">
+    <div class="card-header">
+      <div class="card-left"><div class="dot dot-${p.status}"></div><div><div class="card-name">${esc(p.name)}</div><span class="badge badge-${p.status}">${s.label}</span></div></div>
+      <div class="card-actions"><button onclick="startEdit(${p.id})">✏️</button><button onclick="deleteProject(${p.id})">🗑️</button></div>
+    </div>
+    ${noteHtml}${bulletsHtml}${datesHtml}
+  </div>`;
+}
+
+function dateField(idPrefix, labelText, emoji, value) {
+  return `<div><div class="edit-due-label">${emoji} ${labelText}</div><div class="date-row"><input type="date" class="edit-due" id="${idPrefix}" value="${esc(value||"")}" /><button type="button" class="btn-clear-date" onclick="clearDate('${idPrefix}')">✕ löschen</button></div></div>`;
+}
+
+function renderEditCard(p) {
+  const rawNote = (p.bullets||[]).join("\n");
+  return `<div class="card editing">
+    <div class="edit-form">
+      <input class="edit-name" id="edit-name" value="${esc(p.name)}" placeholder="Projektname..." />
+      <div class="status-picker">${Object.entries(STATUS).map(([key,val])=>`<button class="status-btn ${p.status===key?"sel-"+key:""}" onclick="setEditStatus('${key}')"><span class="status-dot-sm" style="background:${val.dot}"></span>${val.label}</button>`).join("")}</div>
+      <div>
+        <div class="edit-due-label">📝 Notiz (immer sichtbar)</div>
+        <textarea class="edit-textarea" id="edit-notiz" oninput="autoGrow(this)" placeholder="Kurze Notiz zum Projekt…">${esc(p.note||"")}</textarea>
+      </div>
+      <div>
+        <textarea class="edit-textarea" id="edit-note" oninput="autoGrow(this)" placeholder="Aufgaben (eine Zeile = ein Punkt)">${esc(rawNote)}</textarea>
+        <div class="edit-hint">Eine Zeile = ein Punkt mit Checkbox. Enter für neuen Punkt.</div>
+      </div>
+      ${dateField("edit-due","Erinnerungsdatum (Kästchen wird orange)","📅",p.due)}
+      ${dateField("edit-end","Geplantes Projektende","🏁",p.end)}
+      <div class="edit-actions"><button class="btn-cancel" onclick="cancelEdit()">Abbrechen</button><button class="btn-save" onclick="saveEdit(${p.id})">Speichern</button></div>
+    </div>
+  </div>`;
+}
+
+function clearDate(id) { const el=document.getElementById(id); if(el) el.value=""; }
+function autoGrow(el) { el.style.height="auto"; el.style.height=el.scrollHeight+"px"; }
+function esc(str) { return (str||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function rawToBullets(raw) { return (raw||"").split("\n").map(l=>l.replace(/^[-•·]\s*/,"").trim()).filter(Boolean); }
+
+function setFilter(f) { filter=f; render(); }
+
+function checkBullet(projectId, bulletIndex, liEl) {
+  const box=liEl.querySelector(".cb-box"); const label=liEl.querySelector(".cb-label");
+  box.classList.add("checking"); label.classList.add("checking"); liEl.style.pointerEvents="none";
+  setTimeout(() => { const p=projects.find(p=>String(p.id)===String(projectId)); if(p){ p.bullets.splice(bulletIndex,1); render(); scheduleSave(); } }, 500);
+}
+
+function startEdit(id) {
+  editingId=id; document.getElementById("add-area").innerHTML=""; render();
+  setTimeout(()=>{ const el=document.getElementById("edit-name"); if(el) el.focus(); },50);
+}
+function setEditStatus(status) {
+  const p=projects.find(p=>String(p.id)===String(editingId)); if(!p) return;
+  const ta=document.getElementById("edit-note");  if(ta) p.bullets=rawToBullets(ta.value);
+  const ni=document.getElementById("edit-name");  if(ni) p.name=ni.value;
+  const no=document.getElementById("edit-notiz"); if(no) p.note=no.value;
+  const di=document.getElementById("edit-due");   if(di) p.due=di.value;
+  const ei=document.getElementById("edit-end");   if(ei) p.end=ei.value;
+  p.status=status; render();
+}
+function saveEdit(id) {
+  const name=document.getElementById("edit-name").value.trim();
+  const raw =document.getElementById("edit-note").value;
+  const note=document.getElementById("edit-notiz").value;
+  const due =document.getElementById("edit-due").value;
+  const end =document.getElementById("edit-end").value;
+  if(!name) return;
+  const p=projects.find(p=>String(p.id)===String(id));
+  if(p){p.name=name; p.bullets=rawToBullets(raw); p.note=note; p.due=due; p.end=end;}
+  editingId=null; render(); scheduleSave();
+}
+function cancelEdit(){editingId=null; render();}
+function deleteProject(id){
+  if(!confirm("Projekt wirklich löschen?")) return;
+  projects=projects.filter(p=>String(p.id)!==String(id)); render(); scheduleSave();
+}
+
+function startAdd(){
+  editingId=null; newDraft={name:"",rawNote:"",status:"yellow",due:"",end:"",note:""}; renderAddForm();
+}
+function renderAddForm(){
+  document.getElementById("add-area").innerHTML=`<div class="add-card"><div class="edit-form">
+    <input class="edit-name" id="new-name" value="${esc(newDraft.name)}" placeholder="Projektname..." />
+    <div class="status-picker">${Object.entries(STATUS).map(([key,val])=>`<button class="status-btn ${newDraft.status===key?"sel-"+key:""}" onclick="setNewStatus('${key}')"><span class="status-dot-sm" style="background:${val.dot}"></span>${val.label}</button>`).join("")}</div>
+    <div>
+      <div class="edit-due-label">📝 Notiz</div>
+      <textarea class="edit-textarea" id="new-notiz" oninput="autoGrow(this)" placeholder="Kurze Notiz zum Projekt…">${esc(newDraft.note)}</textarea>
+    </div>
+    <div>
+      <textarea class="edit-textarea" id="new-note" oninput="autoGrow(this)" placeholder="Aufgaben (eine Zeile = ein Punkt)">${esc(newDraft.rawNote)}</textarea>
+      <div class="edit-hint">Eine Zeile = ein Punkt mit Checkbox.</div>
+    </div>
+    ${dateField("new-due","Erinnerungsdatum (optional)","📅",newDraft.due)}
+    ${dateField("new-end","Geplantes Projektende (optional)","🏁",newDraft.end)}
+    <div class="edit-actions"><button class="btn-cancel" onclick="cancelAdd()">Abbrechen</button><button class="btn-save" onclick="confirmAdd()">Hinzufügen</button></div>
+  </div></div>`;
+  document.querySelectorAll(".edit-textarea").forEach(ta=>autoGrow(ta));
+  setTimeout(()=>{ const el=document.getElementById("new-name"); if(el) el.focus(); },50);
+}
+function setNewStatus(status){
+  const ta=document.getElementById("new-note");  if(ta) newDraft.rawNote=ta.value;
+  const ni=document.getElementById("new-name");  if(ni) newDraft.name=ni.value;
+  const no=document.getElementById("new-notiz"); if(no) newDraft.note=no.value;
+  const di=document.getElementById("new-due");   if(di) newDraft.due=di.value;
+  const ei=document.getElementById("new-end");   if(ei) newDraft.end=ei.value;
+  newDraft.status=status; renderAddForm();
+}
+function confirmAdd(){
+  const name=document.getElementById("new-name").value.trim();
+  const raw =document.getElementById("new-note").value;
+  const note=document.getElementById("new-notiz").value;
+  const due =document.getElementById("new-due").value;
+  const end =document.getElementById("new-end").value;
+  if(!name) return;
+  projects.push({id:Date.now(),name,bullets:rawToBullets(raw),note,status:newDraft.status,due,end});
+  document.getElementById("add-area").innerHTML=""; render(); scheduleSave();
+}
+function cancelAdd(){ document.getElementById("add-area").innerHTML=""; }
+
+// ── Asana Prio 1 ──────────────────────────────────────────────
+async function loadAsanaTasks(manual=false) {
+  const statusEl=document.getElementById("asana-status");
+  const tasksEl =document.getElementById("asana-tasks");
+  const btn     =document.getElementById("refresh-asana");
+  if(!statusEl||!tasksEl) return;
+  if(manual && btn) btn.classList.add("spinning");
+  statusEl.textContent="Lädt…";
+  try {
+    const res=await fetch(VERCEL+"/api/asana");
+    const data=await res.json();
+    const tasks=data.tasks||[];
+    statusEl.textContent=tasks.length+" Aufgaben";
+    if(tasks.length===0){ tasksEl.innerHTML=`<div class="asana-empty">Keine offenen Prio-1-Aufgaben.</div>`; return; }
+    const today=new Date(); today.setHours(0,0,0,0);
+    const sorted=tasks.sort((a,b)=>{
+      if(a.due_on&&b.due_on) return new Date(a.due_on)-new Date(b.due_on);
+      if(a.due_on) return -1; if(b.due_on) return 1;
+      return a.name.localeCompare(b.name,"de");
+    });
+    tasksEl.innerHTML=sorted.map(t=>{
+      const {label,cls}=asanaDueLabel(t.due_on);
+      return `<div class="asana-task ${cls}">
+        <div class="asana-task-top">
+          <div class="asana-cb" onclick="completeAsanaTask('${t.gid}',this)" title="Als erledigt markieren"><span class="asana-cb-check">✓</span></div>
+          <a class="asana-task-name" href="${t.permalink_url}" target="_blank" rel="noopener">${esc(t.name)}</a>
+        </div>
+        ${label?`<div class="asana-task-due ${cls}">${label}</div>`:""}
+      </div>`;
+    }).join("");
+  } catch(e) {
+    statusEl.textContent="Fehler"; tasksEl.innerHTML=`<div class="asana-empty">Konnte nicht geladen werden.</div>`;
+  }
+  if(manual&&btn) setTimeout(()=>btn.classList.remove("spinning"),600);
+}
+
+async function completeAsanaTask(gid, cbEl) {
+  cbEl.classList.add("completing");
+  cbEl.style.pointerEvents="none";
+  try {
+    await fetch(VERCEL+"/api/complete?gid="+gid, { method: "POST" });
+    setTimeout(()=>{ loadAsanaTasks(); }, 700);
+  } catch(e) {
+    cbEl.classList.remove("completing");
+    cbEl.style.pointerEvents="";
+  }
+}
+
+// ── ÖA Termine ────────────────────────────────────────────────
+
+// ── Ehrengäste-Management ────────────────────────────────────
+async function loadEhrenGaeste(manual=false) {
+  const statusEl = document.getElementById("ehren-status");
+  const eventsEl = document.getElementById("ehren-events");
+  const btn      = document.getElementById("refresh-ehren");
+  if (!statusEl || !eventsEl) return;
+  if (manual && btn) btn.classList.add("spinning");
+  statusEl.textContent = "Lädt…";
+  try {
+    const res = await fetch("https://projektdashboard-theta.vercel.app/api/einladungen-read");
+    const data = await res.json();
+    const events = (data.events || []).sort((a,b) => {
+      if(a.date&&b.date) return new Date(a.date)-new Date(b.date);
+      if(a.date) return -1; if(b.date) return 1; return 0;
+    });
+    const today = new Date(); today.setHours(0,0,0,0);
+    const current = events.filter(e => { if(!e.date) return true; const d=new Date(e.date); d.setHours(0,0,0,0); return d>=today; });
+    statusEl.textContent = current.length + " Events";
+    if (!current.length) { eventsEl.innerHTML = "<div class=\"asana-empty\">Keine aktuellen Events.</div>"; return; }
+    eventsEl.innerHTML = "<div style=\"display:flex;flex-wrap:wrap;gap:8px;\">" + current.map(ev => {
+      const guests = ev.guests || [];
+      const z = guests.filter(g => g.status==="zugesagt"||g.status==="vertretung").length;
+      const a = guests.filter(g => g.status==="abgesagt").length;
+      const e = guests.filter(g => g.status==="eingeladen").length;
+      const dt = ev.date ? new Date(ev.date) : null;
+      const dateStr = dt ? dt.toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric"}) : "";
+      const statusColors = {
+        zugesagt:   { bg:"#dcfce7", color:"#15803d" },
+        vertretung: { bg:"#dcfce7", color:"#15803d" },
+        abgesagt:   { bg:"#fee2e2", color:"#dc2626" },
+        eingeladen: { bg:"#dbeafe", color:"#1d4ed8" },
+        ersatz:     { bg:"#fef3c7", color:"#b45309" },
+      };
+      const guestListHtml = guests.length
+        ? "<div style=\"margin-top:8px;padding-top:8px;border-top:1px solid #f3f4f6;display:flex;flex-direction:column;gap:4px;\">" +
+          guests.map(g => {
+            const sc = statusColors[g.status] || { bg:"#f3f4f6", color:"#6b7280" };
+            return "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:6px;\">" +
+              "<span style=\"font-size:12px;color:#111;font-weight:600;\">" + esc(g.name) + "</span>" +
+              "<span style=\"font-size:10px;font-weight:700;padding:1px 6px;border-radius:20px;white-space:nowrap;background:"+sc.bg+";color:"+sc.color+";\">"+esc(g.status==="vertretung"?"Vertretung":g.status==="eingeladen"?"Eingeladen":g.status==="zugesagt"?"Zugesagt":g.status==="abgesagt"?"Abgesagt":"Ersatz")+"</span>" +
+              "</div>";
+          }).join("") + "</div>"
+        : "";
+      return "<div style=\"background:#fff;border:1.5px solid #e5e7eb;border-radius:10px;padding:10px 13px;min-width:200px;flex:1 1 200px;max-width:300px;\">" +
+        "<div style=\"font-size:13px;font-weight:700;color:#111;margin-bottom:2px;\">" + esc(ev.title) + "</div>" +
+        "<div style=\"font-size:11px;color:#9ca3af;margin-bottom:6px;\">" + dateStr + "</div>" +
+        "<div style=\"display:flex;gap:4px;flex-wrap:wrap;\">" +
+        (z ? "<span style=\"font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:#dcfce7;color:#15803d;\">✓ "+z+"</span>" : "") +
+        (a ? "<span style=\"font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:#fee2e2;color:#dc2626;\">✗ "+a+"</span>" : "") +
+        (e ? "<span style=\"font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:#dbeafe;color:#1d4ed8;\">✉ "+e+"</span>" : "") +
+        "</div>" + guestListHtml + "</div>";
+    }).join("") + "</div>";
+  } catch(e) {
+    statusEl.textContent = "Fehler";
+    eventsEl.innerHTML = "<div class=\"asana-empty\">Konnte nicht geladen werden.</div>";
+  }
+  if (manual&&btn) setTimeout(()=>btn.classList.remove("spinning"),600);
+}
+const TERMINE_FIELDS = [
+  { key: "Ort:",                       label: "Ort" },
+  { key: "Channels",                   label: "Channels" },
+  { key: "Hauptbereich:",              label: "Hauptbereich" },
+  { key: "weitere Bereiche:",          label: "Weitere Bereiche" },
+  { key: "Ansprechperson im Bereich:", label: "Ansprechperson" },
+  { key: "Fotograf*in:",               label: "Fotograf*in" },
+];
+
+function termineCustomField(task, fieldName) {
+  const fields = task.custom_fields || [];
+  const f = fields.find(f => f.name && f.name.trim() === fieldName.trim());
+  if (!f) return null;
+  return f.display_value || f.text_value || (f.enum_value && f.enum_value.name) || null;
+}
+
+function termineDateClass(dateStr) {
+  if (!dateStr) return "";
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr); d.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / (1000*60*60*24));
+  if (diff < 0) return "overdue";
+  if (diff <= 14) return "soon";
+  return "";
+}
+
+function termineParsedDate(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr); d.setHours(12,0,0,0);
+  return {
+    day:   d.toLocaleDateString("de-AT", { weekday: "short" }),
+    num:   d.getDate(),
+    month: d.toLocaleDateString("de-AT", { month: "short" }),
+    year:  d.getFullYear(),
+  };
+}
+
+function termineFormatTime(dueAt) {
+  if (!dueAt) return null;
+  return new Date(dueAt).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+}
+
+function termineSortTasks(a, b) {
+  if (a.due_on && b.due_on) return new Date(a.due_on) - new Date(b.due_on);
+  if (a.due_on) return -1;
+  if (b.due_on) return 1;
+  return a.name.localeCompare(b.name, "de");
+}
+
+function renderTermineCard(t) {
+  const cls = termineDateClass(t.due_on);
+  const dt = termineParsedDate(t.due_on);
+  const assignee = t.assignee && t.assignee.name ? t.assignee.name : null;
+
+  let dateHtml;
+  if (dt) {
+    const timeStr = termineFormatTime(t.due_at);
+    dateHtml = `<div class="termine-card-date">
+      <div class="termine-card-date-day">${esc(dt.day)}</div>
+      <div class="termine-card-date-num">${dt.num}</div>
+      <div class="termine-card-date-month">${esc(dt.month)} ${dt.year}</div>
+      ${timeStr ? `<div class="termine-card-date-time">${timeStr} Uhr</div>` : ""}
+    </div>`;
+  } else {
+    dateHtml = `<div class="termine-card-date"><div class="termine-card-date-num">–</div></div>`;
+  }
+
+  const fieldRows = [];
+  if (assignee) {
+    fieldRows.push(`<div class="termine-card-field"><div class="termine-card-field-label">Verantwortlich</div><div class="termine-card-field-value">${esc(assignee)}</div></div>`);
+  }
+  TERMINE_FIELDS.forEach(f => {
+    const val = termineCustomField(t, f.key);
+    if (!val || val === "—") return;
+    const isTag = val.length < 25;
+    const valHtml = isTag
+      ? `<span class="termine-tag${val === "nicht notwendig" ? " highlight" : ""}">${esc(val)}</span>`
+      : esc(val);
+    fieldRows.push(`<div class="termine-card-field"><div class="termine-card-field-label">${esc(f.label)}</div><div class="termine-card-field-value">${valHtml}</div></div>`);
+  });
+  const fieldsHtml = fieldRows.length ? `<div class="termine-card-fields">${fieldRows.join("")}</div>` : "";
+
+  return `<a class="termine-card ${cls}" href="${t.permalink_url}" target="_blank" rel="noopener">
+    ${dateHtml}
+    <div class="termine-card-content">
+      <div class="termine-card-title">${esc(t.name)}</div>
+      ${fieldsHtml}
+    </div>
+  </a>`;
+}
+
+function renderTermineSection(title, tasks) {
+  let html = `<div class="termine-section-heading">${esc(title)}</div>`;
+  if (!tasks || tasks.length === 0) {
+    return html + `<div class="asana-empty">Keine offenen Termine.</div>`;
+  }
+  const sorted = tasks.slice().sort(termineSortTasks);
+  return html + `<div class="termine-items">${sorted.map(renderTermineCard).join("")}</div>`;
+}
+
+async function loadTermine(manual=false) {
+  const statusEl=document.getElementById("termine-status");
+  const listEl  =document.getElementById("termine-list");
+  const btn     =document.getElementById("refresh-termine");
+  if(!statusEl||!listEl) return;
+  if(manual&&btn) btn.classList.add("spinning");
+  statusEl.textContent="Lädt…";
+  try {
+    const res=await fetch(VERCEL+"/api/termine-public");
+    const data=await res.json();
+    const tasks2026 = data["Termine 2026"] || [];
+    const tasks2027 = data["Termine 2027"] || [];
+    statusEl.textContent=(tasks2026.length+tasks2027.length)+" Termine";
+    listEl.innerHTML = renderTermineSection("Termine 2026", tasks2026) + renderTermineSection("Termine 2027", tasks2027);
+  } catch(e) {
+    statusEl.textContent="Fehler"; listEl.innerHTML=`<div class="asana-empty">Konnte nicht geladen werden.</div>`;
+  }
+
+  if(manual&&btn) setTimeout(()=>btn.classList.remove("spinning"),600);
+}
+
+// ── Quick Todos (Google Drive) ────────────────────────────────
+const TODO_FILE = "quick_todos.json";
+let todos = [];
+let todoFileId = null;
+let todoSaveTimer = null;
+
+// TEST: Die schnellen To-dos liegen im Asana-Projekt "Schnelle To-dos" (über /api/quick-todos).
+// Die alte Drive-Datei wird nur gelesen, um sie einmalig nach Asana zu übernehmen.
+let driveTodosForImport = [];
+
+async function quickTodosApi(method, body) {
+  const res = await fetch(VERCEL + "/api/quick-todos", {
+    method,
+    headers: { Authorization: "Bearer " + accessToken, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+async function loadTodosFromDrive() {
+  const countEl = document.getElementById("todo-count");
+  try {
+    const data = await quickTodosApi("GET");
+    todos = data.todos || [];
+  } catch(e) {
+    todos = [];
+    if (countEl) countEl.textContent = "Asana nicht erreichbar";
+  }
+  renderTodos();
+  checkDriveImport();
+}
+
+async function checkDriveImport() {
+  try {
+    const res = await driveRequest("GET",
+      "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27"+TODO_FILE+"%27&fields=files(id)");
+    const data = await res.json();
+    if (!data.files || !data.files.length) return;
+    const r = await driveRequest("GET", "https://www.googleapis.com/drive/v3/files/"+data.files[0].id+"?alt=media");
+    const list = (await r.json()).map(t => typeof t === "string" ? { text: t, priority: "blue", due: "" } : { due: "", ...t });
+    const known = new Set(todos.map(t => t.text.trim()));
+    driveTodosForImport = list.filter(t => t.text && !known.has(t.text.trim()));
+    const box = document.getElementById("todo-import");
+    if (!box) return;
+    box.style.display = driveTodosForImport.length ? "" : "none";
+    document.getElementById("todo-import-text").textContent = driveTodosForImport.length + " To-dos aus der bisherigen Liste sind noch nicht in Asana. ";
+  } catch(e) {}
+}
+
+async function importDriveTodos() {
+  if (!driveTodosForImport.length) return;
+  const box = document.getElementById("todo-import");
+  box.style.opacity = "0.5"; box.style.pointerEvents = "none";
+  try {
+    await quickTodosApi("POST", { import: driveTodosForImport.map(t => ({ text: t.text, priority: t.priority || "blue", due: t.due || "" })) });
+    box.style.display = "none";
+    await loadTodosFromDrive();
+  } catch(e) {
+    alert("Übernahme fehlgeschlagen: " + e.message);
+  }
+  box.style.opacity = ""; box.style.pointerEvents = "";
+}
+
+async function syncTodo(body) {
+  setSyncState("busy", "Speichere…");
+  try { await quickTodosApi("PATCH", body); setSyncState("ok", "Gespeichert"); }
+  catch(e) { setSyncState("err", "Asana-Fehler"); loadTodosFromDrive(); }
+}
+
+async function createTodoFile(content) {
+  const meta = { name: TODO_FILE, parents: ["appDataFolder"] };
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  form.append("file", new Blob([JSON.stringify(content)], { type: "application/json" }));
+  const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+    { method: "POST", headers: { Authorization: "Bearer "+accessToken }, body: form });
+  if (!res.ok) throw new Error(await res.text());
+  return (await res.json()).id;
+}
+
+function scheduleTodoSave() {
+  clearTimeout(todoSaveTimer);
+  todoSaveTimer = setTimeout(async () => {
+    try {
+      if (!todoFileId) todoFileId = await createTodoFile(todos);
+      else await driveUpdate(todoFileId, todos);
+    } catch(e) {}
+  }, 1000);
+}
+
+function isTodoOverdue(due) {
+  if (!due) return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(due); d.setHours(0,0,0,0);
+  return d <= today;
+}
+
+function fmtTodoDue(due) {
+  if (!due) return "";
+  const d = new Date(due); d.setHours(12);
+  return d.toLocaleDateString("de-AT", { day:"2-digit", month:"2-digit", year:"numeric" });
+}
+
+function renderTodoCard(i) {
+  const t = todos[i];
+  const overdue = isTodoOverdue(t.due);
+  const prio = t.priority || "blue";
+  return `<div class="todo-item prio-${prio}${overdue ? ' overdue' : ''}">
+    <div class="todo-cb" onclick="checkTodo(${i},this)"><span class="todo-cb-check">✓</span></div>
+    <div class="todo-body">
+      <div class="todo-label">${esc(t.text)}</div>
+      <div class="todo-meta">
+        <div class="todo-dots">
+          <span class="todo-dot red${prio==='red'?' active':''}" onclick="setTodoPriority(${i},'red')" title="Dringend"></span>
+          <span class="todo-dot orange${prio==='orange'?' active':''}" onclick="setTodoPriority(${i},'orange')" title="Etwas dringend"></span>
+          <span class="todo-dot blue${prio==='blue'?' active':''}" onclick="setTodoPriority(${i},'blue')" title="Nicht dringend"></span>
+          <span class="todo-dot purple${prio==='purple'? ' active':''}" onclick="setTodoPriority(${i},'purple')" title="Wartet auf andere"></span>
+        </div>
+        <input type="date" class="todo-date-input" value="${esc(t.due||'')}" onchange="setTodoDue(${i},this.value)" title="Fälligkeitsdatum" />
+        ${t.due ? `<span class="todo-due-label${overdue?' overdue':''}">${overdue?'⚠️ ':'📅 '}${fmtTodoDue(t.due)}</span>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderTodos() {
+  const el = document.getElementById("todo-items");
+  const countEl = document.getElementById("todo-count");
+  if (!el) return;
+  if (countEl) countEl.textContent = todos.length ? todos.length + " offen" : "";
+  if (todos.length === 0) { el.innerHTML = `<div class="todo-empty">Noch keine Einträge.</div>`; return; }
+
+  const overdueIdx = [];
+  const groups = { red: [], orange: [], blue: [], purple: [] };
+  todos.forEach((t, i) => {
+    if (isTodoOverdue(t.due)) overdueIdx.push(i);
+    else groups[t.priority || "red"].push(i);
+  });
+  overdueIdx.sort((a,b) => new Date(todos[a].due) - new Date(todos[b].due));
+
+  let html = "";
+  if (overdueIdx.length) {
+    html += `<div class="todo-overdue-row">
+      <div class="todo-overdue-label">⚠️ Fällig (${overdueIdx.length})</div>
+      ${overdueIdx.map(renderTodoCard).join("")}
+    </div>`;
+  }
+
+  function renderColumn(label, cls, indices) {
+    const items = indices.length ? indices.map(renderTodoCard).join("") : `<div class="todo-column-empty">–</div>`;
+    return `<div class="todo-column">
+      <div class="todo-column-label ${cls}">${label} (${indices.length})</div>
+      ${items}
+    </div>`;
+  }
+
+  html += `<div class="todo-columns">
+    ${renderColumn("Dringend", "red", groups.red)}
+    ${renderColumn("Etwas dringend", "orange", groups.orange)}
+    ${renderColumn("Nicht dringend", "blue", groups.blue)}
+    ${renderColumn("Wartet auf andere", "purple", groups.purple)}
+  </div>`;
+
+  el.innerHTML = html;
+}
+
+function setTodoPriority(index, priority) {
+  const t = todos[index];
+  if (!t) return;
+  t.priority = priority;
+  renderTodos();
+  if (t.gid) syncTodo({ gid: t.gid, priority });
+}
+
+function setTodoDue(index, value) {
+  const t = todos[index];
+  if (!t) return;
+  t.due = value || "";
+  renderTodos();
+  if (t.gid) syncTodo({ gid: t.gid, due: t.due });
+}
+
+async function addTodo() {
+  const input = document.getElementById("todo-input");
+  const val = input.value.trim();
+  if (!val) return;
+  const t = { text: val, priority: "red", due: "" };
+  todos.unshift(t);
+  input.value = "";
+  renderTodos();
+  input.focus();
+  setSyncState("busy", "Speichere…");
+  try {
+    const data = await quickTodosApi("POST", t);
+    Object.assign(t, data.todos?.[0] || {});
+    setSyncState("ok", "Gespeichert");
+  } catch(e) {
+    setSyncState("err", "Asana-Fehler");
+    loadTodosFromDrive();
+  }
+}
+
+function todoKeydown(e) { if (e.key === "Enter") addTodo(); }
+
+function checkTodo(index, cbEl) {
+  cbEl.classList.add("completing");
+  cbEl.style.pointerEvents = "none";
+  const card = cbEl.closest(".todo-item");
+  if (card) card.style.opacity = "0.5";
+  const t = todos[index];
+  setTimeout(() => { todos = todos.filter(x => x !== t); renderTodos(); if (t?.gid) syncTodo({ gid: t.gid, completed: true }); }, 400);
+}
+
+// ── Besprechungsthemen (Google Drive) ──────────────────────────
+const MEETING_FILE = "besprechungen.json";
+let meetings = [];
+let meetingFileId = null;
+let meetingSaveTimer = null;
+let addingMeeting = false;
+
+async function loadMeetingsFromDrive() {
+  try {
+    const res = await driveRequest("GET",
+      "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27"+MEETING_FILE+"%27&fields=files(id)");
+    const data = await res.json();
+    if (data.files && data.files.length) {
+      meetingFileId = data.files[0].id;
+      const r = await driveRequest("GET", "https://www.googleapis.com/drive/v3/files/"+meetingFileId+"?alt=media");
+      meetings = await r.json();
+    } else {
+      meetings = [];
+      meetingFileId = await createMeetingFile([]);
+    }
+  } catch(e) {
+    meetings = [];
+  }
+  renderMeetings();
+}
+
+async function createMeetingFile(content) {
+  const meta = { name: MEETING_FILE, parents: ["appDataFolder"] };
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  form.append("file", new Blob([JSON.stringify(content)], { type: "application/json" }));
+  const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+    { method: "POST", headers: { Authorization: "Bearer "+accessToken }, body: form });
+  if (!res.ok) throw new Error(await res.text());
+  return (await res.json()).id;
+}
+
+function scheduleMeetingSave() {
+  clearTimeout(meetingSaveTimer);
+  meetingSaveTimer = setTimeout(async () => {
+    try {
+      if (!meetingFileId) meetingFileId = await createMeetingFile(meetings);
+      else await driveUpdate(meetingFileId, meetings);
+    } catch(e) {}
+  }, 1000);
+}
+
+function renderMeetings() {
+  const el = document.getElementById("meeting-boards");
+  if (!el) return;
+  if (meetings.length === 0) {
+    el.innerHTML = `<div class="empty">Noch keine Person oder Gremium angelegt.</div>`;
+  } else {
+    el.innerHTML = meetings.map((m, mi) => {
+      const topics = m.topics || [];
+      const topicsHtml = topics.length
+        ? `<div class="meeting-topics">${topics.map((t,ti) => `
+            <div class="meeting-topic" onclick="checkMeetingTopic(${mi},${ti},this)">
+              <div class="mt-box"><span class="mt-check">✓</span></div>
+              <span class="mt-label">${esc(t)}</span>
+            </div>`).join("")}</div>`
+        : `<div class="meeting-topic-empty">Noch keine Themen.</div>`;
+      return `<div class="meeting-card">
+        <div class="meeting-card-header">
+          <div class="meeting-card-name">${esc(m.name)}</div>
+          <div class="meeting-card-actions"><button onclick="deleteMeeting(${mi})" title="Löschen">🗑️</button></div>
+        </div>
+        ${topicsHtml}
+        <div class="meeting-add-topic">
+          <input type="text" id="mt-input-${mi}" placeholder="Thema hinzufügen…" onkeydown="if(event.key==='Enter')addMeetingTopic(${mi})" />
+          <button onclick="addMeetingTopic(${mi})">+</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  if (addingMeeting) renderAddMeetingForm(); else document.getElementById("meeting-add-area").innerHTML = "";
+}
+
+function checkMeetingTopic(mi, ti, topicEl) {
+  const box = topicEl.querySelector(".mt-box");
+  const label = topicEl.querySelector(".mt-label");
+  box.classList.add("checking"); label.classList.add("checking");
+  topicEl.style.pointerEvents = "none";
+  setTimeout(() => {
+    meetings[mi].topics.splice(ti, 1);
+    renderMeetings();
+    scheduleMeetingSave();
+  }, 500);
+}
+
+function addMeetingTopic(mi) {
+  const input = document.getElementById("mt-input-"+mi);
+  if (!input) return;
+  const val = input.value.trim();
+  if (!val) return;
+  if (!meetings[mi].topics) meetings[mi].topics = [];
+  meetings[mi].topics.push(val);
+  renderMeetings();
+  scheduleMeetingSave();
+  setTimeout(() => { const ni = document.getElementById("mt-input-"+mi); if(ni) ni.focus(); }, 30);
+}
+
+function deleteMeeting(mi) {
+  if (!confirm("Diese Person/dieses Gremium wirklich löschen?")) return;
+  meetings.splice(mi, 1);
+  renderMeetings();
+  scheduleMeetingSave();
+}
+
+function startAddMeeting() { addingMeeting = true; renderMeetings(); setTimeout(()=>{ const el=document.getElementById("new-meeting-name"); if(el) el.focus(); },50); }
+function cancelAddMeeting() { addingMeeting = false; renderMeetings(); }
+
+function renderAddMeetingForm() {
+  document.getElementById("meeting-add-area").innerHTML = `
+    <div class="meeting-add-card">
+      <input type="text" id="new-meeting-name" placeholder="Name oder Gremium, z.B. Hannes, LK…" onkeydown="if(event.key==='Enter')confirmAddMeeting()" />
+      <button class="btn-cancel" onclick="cancelAddMeeting()">Abbrechen</button>
+      <button class="btn-save" onclick="confirmAddMeeting()">Anlegen</button>
+    </div>`;
+  setTimeout(() => { const el = document.getElementById("new-meeting-name"); if(el) el.focus(); }, 30);
+}
+
+function confirmAddMeeting() {
+  const input = document.getElementById("new-meeting-name");
+  if (!input) return;
+  const name = input.value.trim();
+  if (!name) return;
+  meetings.push({ name, topics: [] });
+  addingMeeting = false;
+  renderMeetings();
+  scheduleMeetingSave();
+}
+
+// ── SKS-Leitungsdashboard (server-zu-server über eigenes Vercel-Backend) ──
+const SKS_AVATAR_BASE = "https://sks-leitungsdashboard.vercel.app/avatars/";
+const SKS_PEOPLE = {
+  christoph: { initials: "GS", name: "Christoph Riedl", color: "#64748B", avatar: SKS_AVATAR_BASE+"christoph.jpg" },
+  tamara:    { initials: "TM", name: "Tamara Majnek",   color: "#3B82F6", avatar: SKS_AVATAR_BASE+"tamara.jpg" },
+  lukas:     { initials: "LS", name: "Lukas Steinwendtner", color: "#65A30D", avatar: SKS_AVATAR_BASE+"lukas.jpg" },
+};
+const SKS_CURRENT_PERSON_ID = "christoph";
+const SKS_STATUS = {
+  green:  { label: "Im Plan",                      dot: "#22C55E" },
+  orange: { label: "Handlung Leitung notwendig",    dot: "#F97316" },
+  red:    { label: "Kritisch / in Verzug",          dot: "#EF4444" },
+};
+let sksAllProjects = [], sksProjects = [], sksTeams = [], sksEditingId = null, sksEditDraft = null;
+// Which person/team to show is Christoph's own choice, remembered across visits.
+// Defaults to "just me" so the view stays as before until he changes it.
+let sksFilterPerson = localStorage.getItem("sksFilterPerson") || SKS_CURRENT_PERSON_ID;
+let sksFilterTeam = localStorage.getItem("sksFilterTeam") || "all";
+
+async function loadSksProjects(manual=false) {
+  const statusEl = document.getElementById("sks-status");
+  const listEl   = document.getElementById("sks-projects");
+  const btn      = document.getElementById("refresh-sks");
+  if (!statusEl || !listEl) return;
+  if (manual && btn) btn.classList.add("spinning");
+  statusEl.textContent = "Lädt…";
+  try {
+    const res = await fetch(VERCEL + "/api/sks-projects");
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    sksAllProjects = data.projects || [];
+    sksTeams = data.teams || [];
+    sksApplyFilters();
+  } catch(e) {
+    statusEl.textContent = "Fehler";
+    listEl.innerHTML = `<div class="asana-empty">Konnte nicht geladen werden.</div>`;
+  }
+  if (manual && btn) setTimeout(()=>btn.classList.remove("spinning"),600);
+}
+
+function sksApplyFilters() {
+  sksProjects = sksAllProjects.filter(p => {
+    const okPerson = sksFilterPerson === "all" || (p.responsiblePersonIds||[]).includes(sksFilterPerson);
+    const okTeam = sksFilterTeam === "all" || (p.teamIds||[]).includes(sksFilterTeam);
+    return okPerson && okTeam;
+  });
+  const statusEl = document.getElementById("sks-status");
+  if (statusEl) {
+    statusEl.textContent = sksProjects.length === sksAllProjects.length
+      ? sksAllProjects.length + " Projekte"
+      : sksProjects.length + " von " + sksAllProjects.length + " Projekten";
+  }
+  renderSksFilters();
+  renderSksProjects();
+}
+
+function setSksFilterPerson(id) {
+  sksFilterPerson = id;
+  localStorage.setItem("sksFilterPerson", id);
+  sksApplyFilters();
+}
+function setSksFilterTeam(id) {
+  sksFilterTeam = id;
+  localStorage.setItem("sksFilterTeam", id);
+  sksApplyFilters();
+}
+
+function renderSksFilters() {
+  const el = document.getElementById("sks-filters");
+  if (!el) return;
+  const personBtns = [{ id:"all", label:"Alle" }, ...Object.entries(SKS_PEOPLE).map(([id,p]) => ({ id, label:p.initials }))]
+    .map(b => `<button class="sks-filter-btn ${sksFilterPerson===b.id?"active":""}" onclick="setSksFilterPerson('${b.id}')" title="${b.id==='all'?'Alle Personen':SKS_PEOPLE[b.id].name}">${esc(b.label)}</button>`).join("");
+  const teamBtns = [{ id:"all", label:"Alle Teams" }, ...sksTeams.map(t => ({ id:t.id, label:t.name }))]
+    .map(b => `<button class="sks-filter-btn ${sksFilterTeam===b.id?"active":""}" onclick="setSksFilterTeam('${b.id}')">${esc(b.label)}</button>`).join("");
+  el.innerHTML = `<div class="sks-filter-group">${personBtns}</div><div class="sks-filter-sep"></div><div class="sks-filter-group">${teamBtns}</div>`;
+}
+
+function sksTeamName(teamId) {
+  const t = sksTeams.find(t => t.id === teamId);
+  return t ? t.name : teamId;
+}
+function sksTeamColor(teamId) {
+  const t = sksTeams.find(t => t.id === teamId);
+  return t ? t.colorHex : "#9ca3af";
+}
+
+function renderSksProjects() {
+  const el = document.getElementById("sks-projects");
+  if (!el) return;
+  if (sksProjects.length === 0) { el.innerHTML = `<div class="empty">Keine Projekte.</div>`; return; }
+  const sorted = [...sksProjects].sort((a,b) => {
+    const order = { red: 0, orange: 1, green: 2 };
+    const d = (order[a.statusColor]??3) - (order[b.statusColor]??3);
+    return d !== 0 ? d : (b.updatedAt||"").localeCompare(a.updatedAt||"");
+  });
+  el.innerHTML = sorted.map(p => sksEditingId === p.id ? renderSksEditCard(p) : renderSksCard(p)).join("");
+}
+
+function sksAvatarHtml(personId, size) {
+  const person = SKS_PEOPLE[personId];
+  if (!person) return "";
+  return `<span title="${esc(person.name)}" style="display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;background:${person.color};color:#fff;font-size:${Math.round(size*0.38)}px;font-weight:700;">
+    <img src="${person.avatar}" alt="${esc(person.name)}" style="width:100%;height:100%;object-fit:cover;object-position:top;" onerror="this.style.display='none'" />
+  </span>`;
+}
+
+function renderSksCard(p) {
+  const s = SKS_STATUS[p.statusColor] || { label: p.statusColor, dot: "#9ca3af" };
+  // Compact view: title, team, status, photo only — no info text, dates or todos.
+  return `<div class="sks-card sc-${p.statusColor}">
+    <div class="sks-card-header">
+      <div style="min-width:0;">
+        <div class="sks-card-title">${esc(p.title)}</div>
+        <div class="sks-card-meta">
+          ${(p.teamIds||[]).map(id => `<span class="sks-team-tag" style="background:${sksTeamColor(id)};color:#fff;">${esc(sksTeamName(id))}</span>`).join("")}
+          <span class="sks-badge sc-${p.statusColor}">${s.label}</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        ${(p.responsiblePersonIds||[]).map(id => sksAvatarHtml(id, 30)).join("")}
+        <div class="sks-card-actions"><button onclick="sksStartEdit('${p.id}')">✏️</button></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderSksEditCard(p) {
+  const d = sksEditDraft;
+  return `<div class="sks-card editing sc-${d.statusColor}">
+    <div class="sks-edit-form">
+      <div class="sks-status-picker">${Object.entries(SKS_STATUS).map(([key,val]) => `<button class="sks-status-btn ${d.statusColor===key?'sel-'+key:''}" onclick="sksSetEditStatus('${key}')"><span class="status-dot-sm" style="background:${val.dot}"></span>${val.label}</button>`).join("")}</div>
+      <div>
+        <div class="edit-due-label">📝 Infotext</div>
+        <textarea class="edit-textarea" id="sks-edit-info" oninput="autoGrow(this)">${esc(d.infoText||"")}</textarea>
+      </div>
+      ${dateField("sks-edit-remind","Erinnerungsdatum","📅",d.reminderDate)}
+      ${dateField("sks-edit-end","Geplantes Ende","🏁",d.completionDate)}
+      <div class="edit-actions"><button class="btn-cancel" onclick="sksCancelEdit()">Abbrechen</button><button class="btn-save" onclick="sksSaveEdit('${p.id}')">Speichern</button></div>
+    </div>
+  </div>`;
+}
+
+function sksStartEdit(id) {
+  const p = sksAllProjects.find(p => p.id === id);
+  if (!p) return;
+  sksEditingId = id;
+  sksEditDraft = { statusColor: p.statusColor, infoText: p.infoText, reminderDate: p.reminderDate, completionDate: p.completionDate };
+  renderSksProjects();
+  document.querySelectorAll("#sks-projects .edit-textarea").forEach(ta=>autoGrow(ta));
+}
+function sksSetEditStatus(status) {
+  const info = document.getElementById("sks-edit-info");
+  if (info) sksEditDraft.infoText = info.value;
+  const rd = document.getElementById("sks-edit-remind");
+  if (rd) sksEditDraft.reminderDate = rd.value;
+  const ed = document.getElementById("sks-edit-end");
+  if (ed) sksEditDraft.completionDate = ed.value;
+  sksEditDraft.statusColor = status;
+  renderSksProjects();
+  document.querySelectorAll("#sks-projects .edit-textarea").forEach(ta=>autoGrow(ta));
+}
+function sksCancelEdit() { sksEditingId = null; sksEditDraft = null; renderSksProjects(); }
+
+async function sksSaveEdit(id) {
+  const info = document.getElementById("sks-edit-info").value;
+  const remind = document.getElementById("sks-edit-remind").value || null;
+  const end = document.getElementById("sks-edit-end").value || null;
+  const statusColor = sksEditDraft.statusColor;
+  try {
+    const res = await fetch(VERCEL + "/api/sks-projects", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "project", projectId: id, infoText: info, reminderDate: remind, completionDate: end, statusColor }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const updated = await res.json();
+    const idx = sksAllProjects.findIndex(p => p.id === id);
+    if (idx !== -1) sksAllProjects[idx] = updated;
+  } catch(e) { alert("Speichern fehlgeschlagen."); }
+  sksEditingId = null; sksEditDraft = null;
+  sksApplyFilters();
+}
+
+</script>
+</body>
+</html>
